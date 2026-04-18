@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema Pemalar</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root {
+      --bg:#0c0d0f;--bg2:#141618;--bg3:#1c1f22;--bg4:#242729;
+      --bdr:rgba(255,255,255,0.06);--bdr2:rgba(255,255,255,0.12);
+      --t1:#f0ede8;--t2:#888582;--t3:#4e4c4a;
+      --green:#29C880;--green-bg:rgba(41,200,128,0.10);--green-dk:#071a0f;
+      --red:#E0543A;--red-bg:rgba(224,84,58,0.10);
+      --blue:#4A9FF5;--blue-bg:rgba(74,159,245,0.10);
+      --amber:#F0A828;--amber-bg:rgba(240,168,40,0.10);
+      --teal:#2EBFAA;--teal-bg:rgba(46,191,170,0.10);
+      --pink:#D96FBF;--pink-bg:rgba(217,111,191,0.10);
+      --violet:#8B72F5;--violet-bg:rgba(139,114,245,0.10);
+      --orange:#F07028;--orange-bg:rgba(240,112,40,0.10);
+      --rm:8px;--rl:12px;
+    }
+    body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;padding:2rem 1.25rem;}
+    .app{max-width:1380px;margin:0 auto;}
+
+    /* HEADER */
+    .header{display:flex;align-items:center;gap:14px;margin-bottom:1.75rem;flex-wrap:wrap;}
+    .logo{width:44px;height:44px;border-radius:12px;flex-shrink:0;background:linear-gradient(135deg,#1a3a2a,#0e1f17);border:0.5px solid #1a7a54;display:flex;align-items:center;justify-content:center;}
+    .logo svg{width:22px;height:22px;}
+    .header-text{flex:1;}
+    .header h1{font-size:20px;font-weight:700;letter-spacing:-.5px;}
+    .header p{font-size:11px;color:var(--t2);margin-top:3px;font-family:'DM Mono',monospace;}
+
+    /* DB BANNER */
+    .db-banner{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:var(--rl);border:0.5px solid var(--bdr2);margin-bottom:1.5rem;font-size:12px;flex-wrap:wrap;gap:10px;}
+    .db-banner.disconnected{background:rgba(224,84,58,0.08);border-color:rgba(224,84,58,0.3);}
+    .db-banner.connected{background:rgba(41,200,128,0.08);border-color:rgba(41,200,128,0.3);}
+    .db-banner.loading{background:rgba(74,159,245,0.08);border-color:rgba(74,159,245,0.3);}
+    .db-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+    .db-dot.off{background:var(--red);}
+    .db-dot.on{background:var(--green);box-shadow:0 0 6px var(--green);}
+    .db-dot.spin{background:var(--blue);animation:pulse 1s infinite;}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+    .db-label{font-weight:600;color:var(--t1);}
+    .db-sub{color:var(--t2);font-family:'DM Mono',monospace;font-size:11px;}
+    .db-actions{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;}
+    .btn-cfg{padding:6px 12px;border-radius:var(--rm);border:0.5px solid var(--bdr2);background:var(--bg3);color:var(--t1);font-size:11px;font-family:'Sora',sans-serif;cursor:pointer;font-weight:500;transition:all .15s;}
+    .btn-cfg:hover{border-color:var(--bdr);background:var(--bg4);}
+    .btn-cfg.primary{background:var(--green);color:var(--green-dk);border-color:var(--green);font-weight:700;}
+    .btn-cfg.primary:hover{opacity:.85;}
+    .btn-cfg.danger{background:var(--red-bg);color:var(--red);border-color:rgba(224,84,58,0.4);}
+
+    /* MODAL */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);z-index:1000;display:none;align-items:center;justify-content:center;padding:1rem;}
+    .modal-overlay.open{display:flex;}
+    .modal{background:var(--bg2);border:0.5px solid var(--bdr2);border-radius:16px;padding:1.5rem;width:100%;max-width:580px;max-height:90vh;overflow-y:auto;}
+    .modal h2{font-size:16px;font-weight:700;margin-bottom:4px;}
+    .modal p{font-size:12px;color:var(--t2);margin-bottom:1.25rem;line-height:1.6;}
+    .modal-field{margin-bottom:12px;}
+    .modal-field label{display:block;font-size:11px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.7px;margin-bottom:5px;}
+    .modal-field input,.modal-field select,.modal-field textarea{width:100%;padding:9px 12px;background:var(--bg3);border:0.5px solid var(--bdr2);border-radius:var(--rm);color:var(--t1);font-size:12px;font-family:'DM Mono',monospace;outline:none;transition:border-color .15s;}
+    .modal-field input:focus,.modal-field select:focus,.modal-field textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(41,200,128,.12);}
+    .modal-field input::placeholder{color:var(--t3);}
+    .modal-field textarea{resize:vertical;min-height:60px;font-family:'Sora',sans-serif;}
+    .modal-field select{appearance:none;}
+    .modal-actions{display:flex;gap:8px;margin-top:1.25rem;}
+    .modal-note{font-size:11px;color:var(--t2);background:var(--bg3);border-radius:var(--rm);padding:10px 12px;margin-bottom:1rem;line-height:1.6;border:0.5px solid var(--bdr);}
+    .modal-note code{background:var(--bg4);padding:1px 5px;border-radius:4px;font-family:'DM Mono',monospace;font-size:10px;color:var(--teal);}
+    .sql-block{background:var(--bg4);border-radius:var(--rm);padding:10px 12px;font-family:'DM Mono',monospace;font-size:10px;color:var(--teal);white-space:pre;overflow-x:auto;margin:8px 0;border:0.5px solid var(--bdr);}
+    .modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+    /* EXPORT BAR */
+    .export-bar{display:flex;gap:8px;align-items:center;margin-bottom:1.25rem;flex-wrap:wrap;}
+    .export-bar span{font-size:11px;color:var(--t2);font-weight:500;}
+    .btn-export{display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--rm);border:0.5px solid var(--bdr2);background:var(--bg2);color:var(--t1);font-size:12px;font-family:'Sora',sans-serif;cursor:pointer;font-weight:500;transition:all .15s;}
+    .btn-export:hover{background:var(--bg3);border-color:var(--bdr);}
+    .btn-export.excel{border-color:rgba(41,200,128,0.4);color:var(--green);}
+    .btn-export.excel:hover{background:var(--green-bg);}
+    .btn-export.pdf{border-color:rgba(224,84,58,0.4);color:var(--red);}
+    .btn-export.pdf:hover{background:var(--red-bg);}
+    .btn-export svg{width:14px;height:14px;flex-shrink:0;}
+
+    /* FORMULA */
+    .fstrip{display:flex;flex-wrap:wrap;background:var(--bg2);border:0.5px solid var(--bdr);border-radius:var(--rl);padding:10px 0;margin-bottom:1.5rem;font-family:'DM Mono',monospace;font-size:11px;align-items:center;}
+    .fstrip .seg{display:flex;align-items:center;gap:7px;padding:5px 16px;color:var(--t2);}
+    .fstrip .seg:not(:last-child){border-right:0.5px solid var(--bdr2);}
+    .ftag{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;}
+    .feq{color:var(--t3);}
+
+    /* SUMMARY */
+    .sumrow{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:1.25rem;}
+    .smet{background:var(--bg2);border:0.5px solid var(--bdr);border-radius:var(--rl);padding:13px 15px;}
+    .smet .lb{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--t2);font-weight:500;margin-bottom:6px;}
+    .smet .vl{font-size:15px;font-weight:700;font-family:'DM Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+    /* DASHBOARD */
+    .dash{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:1.5rem;}
+    .pem-card{background:var(--bg2);border:0.5px solid var(--bdr);border-radius:var(--rl);overflow:hidden;}
+    .card-dh{padding:12px 16px 10px;border-bottom:0.5px solid var(--bdr);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);display:flex;align-items:center;gap:8px;}
+    .dh-ico{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;}
+    .pem-inner{display:grid;grid-template-columns:1fr 1fr;}
+    .pem-col{padding:14px 16px;}
+    .pem-col:first-child{border-right:0.5px solid var(--bdr);}
+    .pem-col .clb{font-size:10px;color:var(--t2);text-transform:uppercase;letter-spacing:.6px;font-weight:500;margin-bottom:10px;}
+    .pem-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:12px;}
+    .pem-row .rl{color:var(--t2);}
+    .pem-row .rv{font-family:'DM Mono',monospace;font-weight:500;}
+    .pem-row.sep{border-top:0.5px solid var(--bdr);margin-top:6px;padding-top:11px;}
+    .pem-row.big .rl{color:var(--t1);font-weight:600;}
+    .pem-row.big .rv{font-size:16px;font-weight:700;}
+    .bud-cards{display:flex;flex-direction:column;gap:12px;}
+    .bud-card{background:var(--bg2);border:0.5px solid var(--bdr);border-radius:var(--rl);overflow:hidden;flex:1;}
+    .bud-body{padding:10px 15px 12px;}
+    .bud-rows{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;}
+    .bud-row{display:flex;justify-content:space-between;font-size:11px;}
+    .bud-row .bl{color:var(--t2);}
+    .bud-row .bv{font-family:'DM Mono',monospace;font-weight:500;}
+    .bud-row.sep{border-top:0.5px solid var(--bdr);padding-top:8px;margin-top:4px;}
+    .bud-row.sep .bl{color:var(--t1);font-weight:600;}
+    .bud-row.sep .bv{font-weight:700;}
+    .pbar-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-bottom:4px;font-family:'DM Mono',monospace;}
+    .pbar{height:4px;background:var(--bg4);border-radius:99px;overflow:hidden;}
+    .pbar-fill{height:100%;border-radius:99px;transition:width .5s ease;}
+    .com-cards{display:flex;flex-direction:column;gap:12px;}
+    .com-card{background:var(--bg2);border:0.5px solid var(--bdr);border-radius:var(--rl);overflow:hidden;flex:1;}
+    .com-body{padding:12px 16px;display:flex;flex-direction:column;gap:7px;}
+    .com-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;}
+    .com-row .cl{color:var(--t2);}
+    .com-row .cv{font-family:'DM Mono',monospace;font-weight:700;font-size:15px;}
+
+    /* TABS */
+    .tabs{display:flex;gap:4px;margin-bottom:1.25rem;background:var(--bg2);border:0.5px solid var(--bdr);border-radius:var(--rl);padding:4px;}
+    .tab{flex:1;padding:9px 12px;border-radius:9px;border:none;font-family:'Sora',sans-serif;font-size:12px;font-weight:500;color:var(--t2);background:transparent;cursor:pointer;transition:all .18s;display:flex;align-items:center;justify-content:center;gap:7px;}
+    .tab.active{background:var(--bg4);color:var(--t1);}
+    .tab .dot{width:7px;height:7px;border-radius:50%;}
+    .panel{display:none;}.panel.active{display:block;}
+
+    /* FORM */
+    .fcard{background:var(--bg2);border:0.5px solid var(--bdr);border-radius:var(--rl);padding:1.25rem;margin-bottom:1.25rem;}
+    .flbl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);margin-bottom:14px;}
+    .fg{display:grid;gap:10px;align-items:end;}
+    .fg-7{grid-template-columns:160px 1fr 95px 125px 115px 95px 125px;}
+    .fg-5{grid-template-columns:160px 1fr 175px 155px 135px;}
+    .fg-stk{grid-template-columns:160px 1fr 130px 130px 120px 130px;}
+    .fl label{display:block;font-size:11px;font-weight:500;color:var(--t2);margin-bottom:5px;}
+    .fl input,.fl select{width:100%;font-size:12px;padding:8px 11px;font-family:'Sora',sans-serif;background:var(--bg3);border:0.5px solid var(--bdr2);border-radius:var(--rm);color:var(--t1);outline:none;appearance:none;transition:border-color .15s,box-shadow .15s;}
+    .fl input:focus,.fl select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(41,200,128,.12);}
+    .fl input::placeholder{color:var(--t3);}
+    .preview{margin-top:12px;padding:10px 14px;background:var(--bg3);border-radius:var(--rm);border:0.5px solid var(--bdr);font-size:11px;color:var(--t2);font-family:'DM Mono',monospace;display:none;flex-wrap:wrap;gap:14px;align-items:center;}
+    .preview strong{color:var(--t1);font-weight:500;}
+    .sprev{margin-top:12px;padding:10px 14px;background:var(--bg3);border-radius:var(--rm);border:0.5px solid var(--bdr);font-size:11px;color:var(--t2);font-family:'DM Mono',monospace;display:flex;flex-wrap:wrap;gap:14px;align-items:center;}
+    .sprev strong{color:var(--t1);font-weight:500;}
+    .btn-add{margin-top:12px;width:100%;padding:10px;border:none;border-radius:var(--rm);font-size:13px;font-weight:700;font-family:'Sora',sans-serif;cursor:pointer;transition:opacity .15s,transform .1s;}
+    .btn-add:disabled{opacity:.4;cursor:not-allowed;}
+    .btn-add:not(:disabled):hover{opacity:.85;}.btn-add:not(:disabled):active{transform:scale(.99);}
+    .ferr{font-size:11px;color:var(--red);margin-top:8px;display:none;font-family:'DM Mono',monospace;}
+
+    /* TABLE */
+    .tcard{background:var(--bg2);border:0.5px solid var(--bdr);border-radius:var(--rl);overflow:hidden;}
+    .th2{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:0.5px solid var(--bdr);}
+    .thl{display:flex;align-items:center;gap:8px;}
+    .cb{background:var(--bg4);border:0.5px solid var(--bdr);border-radius:20px;padding:2px 8px;font-size:10px;color:var(--t2);font-family:'DM Mono',monospace;}
+    .th2-right{display:flex;align-items:center;gap:8px;}
+    .fr select{font-size:11px;padding:5px 9px;background:var(--bg3);border:0.5px solid var(--bdr2);border-radius:var(--rm);color:var(--t1);outline:none;appearance:none;cursor:pointer;font-family:'Sora',sans-serif;}
+    .tw{overflow-x:auto;}
+    table{width:100%;border-collapse:collapse;font-size:12px;}
+    th{padding:9px 13px;text-align:left;font-size:10px;font-weight:500;color:var(--t3);text-transform:uppercase;letter-spacing:.6px;border-bottom:0.5px solid var(--bdr);white-space:nowrap;}
+    th.r{text-align:right;}
+    td{padding:10px 13px;color:var(--t1);border-bottom:0.5px solid var(--bdr);white-space:nowrap;}
+    tr:last-child td{border-bottom:none;}
+    tbody tr:hover td{background:var(--bg3);}
+    td.r{text-align:right;font-family:'DM Mono',monospace;font-weight:500;}
+    td.ng{color:var(--green);text-align:right;font-family:'DM Mono',monospace;font-weight:500;}
+    td.nr{color:var(--red);text-align:right;font-family:'DM Mono',monospace;font-weight:500;}
+    td.nb{color:var(--blue);text-align:right;font-family:'DM Mono',monospace;font-weight:500;}
+    td.na{color:var(--amber);text-align:right;font-family:'DM Mono',monospace;font-weight:500;}
+    td.ntk{color:var(--teal);text-align:right;font-family:'DM Mono',monospace;font-weight:500;}
+    td.npk{color:var(--pink);text-align:right;font-family:'DM Mono',monospace;font-weight:500;}
+    td.nvl{color:var(--violet);text-align:right;font-family:'DM Mono',monospace;font-weight:500;}
+    td.ns{color:var(--t2);text-align:right;font-family:'DM Mono',monospace;}
+    td.nor{color:var(--orange);text-align:right;font-family:'DM Mono',monospace;font-weight:500;}
+    .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;}
+    .pill.e{background:var(--green-bg);color:var(--green);}
+    .pill.s{background:var(--red-bg);color:var(--red);}
+    .pill.pm{background:var(--teal-bg);color:var(--teal);}
+    .pill.mk{background:var(--pink-bg);color:var(--pink);}
+    .pill.mt{background:var(--amber-bg);color:var(--amber);}
+    .pill.low{background:var(--red-bg);color:var(--red);}
+    .pill.ok{background:var(--green-bg);color:var(--green);}
+    .pill.warn{background:var(--amber-bg);color:var(--amber);}
+    .pill.out{background:rgba(78,76,74,0.3);color:var(--t3);}
+    .act-btns{display:flex;gap:4px;align-items:center;}
+    .dbtn{background:none;border:none;cursor:pointer;color:var(--t3);font-size:16px;padding:2px 6px;border-radius:5px;transition:color .15s;}
+    .dbtn:hover{color:var(--red);}
+    .ebtn{background:none;border:none;cursor:pointer;color:var(--t3);font-size:13px;padding:3px 7px;border-radius:5px;transition:all .15s;border:0.5px solid transparent;font-family:'Sora',sans-serif;}
+    .ebtn:hover{color:var(--blue);border-color:rgba(74,159,245,0.3);background:var(--blue-bg);}
+    tfoot tr td{background:var(--bg3)!important;font-weight:700;font-size:11px;color:var(--t2);border-top:0.5px solid var(--bdr2)!important;border-bottom:none!important;font-family:'DM Mono',monospace;}
+    .empty{text-align:center;padding:3rem;color:var(--t3);font-size:13px;display:none;}
+    .leg{display:flex;flex-wrap:wrap;gap:14px;padding:11px 16px;border-top:0.5px solid var(--bdr);font-size:11px;color:var(--t2);}
+    .leg span{display:flex;align-items:center;gap:5px;}
+    .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+
+    /* EDIT ROW */
+    .edit-row td{background:rgba(74,159,245,0.05)!important;border-color:rgba(74,159,245,0.2)!important;}
+    .edit-inp{width:100%;padding:5px 8px;background:var(--bg4);border:0.5px solid rgba(74,159,245,0.5);border-radius:6px;color:var(--t1);font-size:11px;font-family:'DM Mono',monospace;outline:none;}
+    .edit-inp:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(74,159,245,.12);}
+    .edit-sel{width:100%;padding:5px 8px;background:var(--bg4);border:0.5px solid rgba(74,159,245,0.5);border-radius:6px;color:var(--t1);font-size:11px;font-family:'Sora',sans-serif;outline:none;appearance:none;}
+    .save-btn{padding:4px 10px;border-radius:6px;background:var(--blue);color:#fff;border:none;font-size:11px;font-weight:600;cursor:pointer;font-family:'Sora',sans-serif;white-space:nowrap;}
+    .save-btn:hover{opacity:.85;}
+    .cancel-btn{padding:4px 10px;border-radius:6px;background:var(--bg4);color:var(--t2);border:0.5px solid var(--bdr2);font-size:11px;cursor:pointer;font-family:'Sora',sans-serif;white-space:nowrap;}
+
+    /* STOCK SPECIFIC */
+    .stk-summary{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:1.25rem;}
+    .stk-alert-banner{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--rm);background:rgba(224,84,58,0.08);border:0.5px solid rgba(224,84,58,0.3);margin-bottom:1rem;font-size:12px;display:none;}
+    .stk-alert-banner.show{display:flex;}
+    .mov-stk-link{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--orange);background:var(--orange-bg);border:0.5px solid rgba(240,112,40,0.3);padding:4px 10px;border-radius:20px;cursor:pointer;transition:all .15s;}
+    .mov-stk-link:hover{opacity:.8;}
+    .stk-value-row{display:flex;justify-content:space-between;padding:4px 0;font-size:11px;border-bottom:0.5px solid var(--bdr);}
+    .stk-value-row:last-child{border-bottom:none;}
+    .stk-value-row .svl{font-family:'DM Mono',monospace;font-weight:600;}
+
+    /* LOADING SPINNER */
+    .spin-row{display:flex;align-items:center;justify-content:center;gap:10px;padding:2rem;color:var(--t2);font-size:13px;}
+    .spinner{width:18px;height:18px;border:2px solid var(--bdr2);border-top-color:var(--green);border-radius:50%;animation:spin .7s linear infinite;}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* TOAST */
+    .toast-container{position:fixed;bottom:1.5rem;right:1.5rem;z-index:9999;display:flex;flex-direction:column;gap:8px;}
+    .toast{padding:10px 16px;border-radius:var(--rl);font-size:12px;font-weight:500;display:flex;align-items:center;gap:10px;box-shadow:0 8px 32px rgba(0,0,0,.4);animation:toastIn .2s ease;max-width:320px;}
+    .toast.success{background:#0e2016;border:0.5px solid rgba(41,200,128,.4);color:var(--green);}
+    .toast.error{background:#1e0c09;border:0.5px solid rgba(224,84,58,.4);color:var(--red);}
+    .toast.info{background:#0d1828;border:0.5px solid rgba(74,159,245,.4);color:var(--blue);}
+    .toast.warn{background:#1a1105;border:0.5px solid rgba(240,168,40,.4);color:var(--amber);}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+
+    /* LOGIN SCREEN */
+    #login-screen{position:fixed;inset:0;background:var(--bg);z-index:9000;display:flex;align-items:center;justify-content:center;padding:1rem;}
+    .login-box{width:100%;max-width:400px;background:var(--bg2);border:0.5px solid var(--bdr2);border-radius:20px;padding:2.5rem 2rem;display:flex;flex-direction:column;align-items:center;gap:0;}
+    .login-logo{width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#1a3a2a,#0e1f17);border:0.5px solid #1a7a54;display:flex;align-items:center;justify-content:center;margin-bottom:1.5rem;}
+    .login-logo svg{width:32px;height:32px;}
+    .login-box h2{font-size:22px;font-weight:700;letter-spacing:-.5px;margin-bottom:4px;text-align:center;}
+    .login-box p{font-size:12px;color:var(--t2);margin-bottom:2rem;text-align:center;}
+    .login-field{width:100%;margin-bottom:14px;}
+    .login-field label{display:block;font-size:11px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.7px;margin-bottom:6px;}
+    .login-field input{width:100%;padding:11px 14px;background:var(--bg3);border:0.5px solid var(--bdr2);border-radius:var(--rm);color:var(--t1);font-size:13px;font-family:'Sora',sans-serif;outline:none;transition:border-color .15s,box-shadow .15s;}
+    .login-field input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(41,200,128,.12);}
+    .login-field input::placeholder{color:var(--t3);}
+    .login-btn{width:100%;margin-top:6px;padding:12px;border:none;border-radius:var(--rm);background:var(--green);color:var(--green-dk);font-size:14px;font-weight:700;font-family:'Sora',sans-serif;cursor:pointer;transition:opacity .15s,transform .1s;letter-spacing:.2px;}
+    .login-btn:hover{opacity:.88;}
+    .login-btn:active{transform:scale(.99);}
+    .login-err{font-size:12px;color:var(--red);margin-top:10px;text-align:center;font-family:'DM Mono',monospace;min-height:18px;}
+    .login-footer{font-size:10px;color:var(--t3);margin-top:1.5rem;text-align:center;font-family:'DM Mono',monospace;}
+    .logout-btn{padding:5px 12px;border-radius:var(--rm);border:0.5px solid var(--bdr2);background:var(--bg3);color:var(--t2);font-size:11px;font-family:'Sora',sans-serif;cursor:pointer;transition:all .15s;margin-left:auto;}
+    .logout-btn:hover{border-color:rgba(224,84,58,0.4);color:var(--red);background:var(--red-bg);}
+
+    @media(max-width:1100px){.fg-7{grid-template-columns:repeat(4,1fr)}.fg-stk{grid-template-columns:repeat(3,1fr)}.dash{grid-template-columns:1fr}.pem-inner{grid-template-columns:1fr}.pem-col:first-child{border-right:none;border-bottom:0.5px solid var(--bdr)}.sumrow{grid-template-columns:repeat(3,1fr)}.stk-summary{grid-template-columns:repeat(3,1fr)}.com-cards,.bud-cards{flex-direction:row}}
+    @media(max-width:700px){.fg-7,.fg-5,.fg-stk{grid-template-columns:1fr 1fr}.sumrow{grid-template-columns:1fr 1fr}.stk-summary{grid-template-columns:1fr 1fr}.tabs{flex-direction:column}.com-cards,.bud-cards{flex-direction:column}}
+    @media(max-width:420px){.fg-7,.fg-5,.fg-stk{grid-template-columns:1fr}.sumrow,.stk-summary{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">
+      <svg viewBox="0 0 24 24" fill="none">
+        <rect x="3" y="6" width="18" height="13" rx="2" stroke="#29C880" stroke-width="1.5"/>
+        <path d="M3 10h18" stroke="#29C880" stroke-width="1.5"/>
+        <circle cx="7.5" cy="14.5" r="1" fill="#29C880"/>
+        <path d="M11 14.5h6" stroke="#29C880" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <h2>Sistema Pemalar</h2>
+    <p>Controlo financeiro · materiais · stock</p>
+    <div class="login-field">
+      <label>Email</label>
+      <input type="email" id="login-email" placeholder="admin@pemalar.com" autocomplete="username">
+    </div>
+    <div class="login-field">
+      <label>Password</label>
+      <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="login-btn" onclick="doLogin()">Entrar</button>
+    <div class="login-err" id="login-err"></div>
+    <div class="login-footer">Pemalar · Sistema interno · v2.0</div>
+  </div>
+</div>
+
+<div class="app" id="main-app" style="display:none">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none">
+        <rect x="3" y="6" width="18" height="13" rx="2" stroke="#29C880" stroke-width="1.5"/>
+        <path d="M3 10h18" stroke="#29C880" stroke-width="1.5"/>
+        <circle cx="7.5" cy="14.5" r="1" fill="#29C880"/>
+        <path d="M11 14.5h6" stroke="#29C880" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1>Sistema Pemalar</h1>
+      <p>Controlo financeiro · distribuição · lucro · materiais</p>
+        <button class="logout-btn" onclick="doLogout()">⏻ Sair</button>
+  </div>
+
+  <!-- DB BANNER -->
+  <div class="db-banner disconnected" id="db-banner">
+    <div class="db-dot off" id="db-dot"></div>
+    <div>
+      <div class="db-label" id="db-label">Base de dados não configurada</div>
+      <div class="db-sub" id="db-sub">Os dados estão guardados localmente nesta sessão</div>
+    </div>
+    <div class="db-actions">
+      <button class="btn-cfg" onclick="openModal()">⚙ Configurar Supabase</button>
+      <button class="btn-cfg" id="btn-sync" onclick="syncNow()" style="display:none">↻ Sincronizar</button>
+      <button class="btn-cfg danger" id="btn-disconnect" onclick="disconnectDB()" style="display:none">✕ Desligar</button>
+    </div>
+  </div>
+
+  <!-- EXPORT BAR -->
+  <div class="export-bar">
+    <span>Exportar:</span>
+    <button class="btn-export excel" onclick="exportExcel('movimentos')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      Excel — Movimentos
+    </button>
+    <button class="btn-export excel" onclick="exportExcel('saidas')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      Excel — Saídas
+    </button>
+    <button class="btn-export excel" onclick="exportExcel('stock')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+      Excel — Stock
+    </button>
+    <button class="btn-export excel" onclick="exportExcel('completo')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+      Excel — Relatório Completo
+    </button>
+    <button class="btn-export pdf" onclick="exportPDF()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+      PDF — Relatório
+    </button>
+  </div>
+
+  <!-- FORMULA STRIP -->
+  <div class="fstrip">
+    <div class="seg"><span class="ftag" style="background:var(--green-bg);color:var(--green)">Base</span><span class="feq">=</span>Entrada − Transporte</div>
+    <div class="seg"><span class="ftag" style="background:var(--teal-bg);color:var(--teal)">Pemalar 54%</span><span class="feq">=</span>Base × 0.54</div>
+    <div class="seg"><span class="ftag" style="background:var(--violet-bg);color:var(--violet)">ONIROS 25%</span><span class="feq">=</span>Base × 0.25</div>
+    <div class="seg"><span class="ftag" style="background:var(--pink-bg);color:var(--pink)">Marketing 10.5%</span><span class="feq">=</span>Base × 0.105</div>
+    <div class="seg"><span class="ftag" style="background:var(--amber-bg);color:var(--amber)">Materiais 10.5%</span><span class="feq">=</span>Base × 0.105</div>
+    <div class="seg"><span class="ftag" style="background:var(--green-bg);color:var(--green)">Lucro</span><span class="feq">=</span>Pemalar − Com. Op. − Saídas Pemalar</div>
+  </div>
+
+  <!-- SUMMARY ROW -->
+  <div class="sumrow">
+    <div class="smet"><div class="lb">Total Entradas</div><div class="vl" id="s-entrada" style="color:var(--green)">0,00 Kz</div></div>
+    <div class="smet"><div class="lb">Fundo Pemalar (54%)</div><div class="vl" id="s-pemalar" style="color:var(--teal)">0,00 Kz</div></div>
+    <div class="smet"><div class="lb">Comissão ONIROS (25%)</div><div class="vl" id="s-oniros" style="color:var(--violet)">0,00 Kz</div></div>
+    <div class="smet"><div class="lb">Budget Marketing (10.5%)</div><div class="vl" id="s-mkt" style="color:var(--pink)">0,00 Kz</div></div>
+    <div class="smet"><div class="lb">Budget Materiais (10.5%)</div><div class="vl" id="s-mat" style="color:var(--amber)">0,00 Kz</div></div>
+    <div class="smet"><div class="lb">💰 Lucro Líquido</div><div class="vl" id="s-lucro" style="color:var(--green)">0,00 Kz</div></div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="dash">
+    <div class="pem-card">
+      <div class="card-dh"><div class="dh-ico" style="background:var(--teal-bg)">💼</div>Fundo Pemalar (54%)</div>
+      <div class="pem-inner">
+        <div class="pem-col">
+          <div class="clb">Movimentos</div>
+          <div class="pem-row"><span class="rl">Alocado (54% da Base)</span><span class="rv" style="color:var(--teal)" id="d-pem-aloc">0,00 Kz</span></div>
+          <div class="pem-row"><span class="rl">− Comissão Operários</span><span class="rv nr" id="d-pem-com-op">0,00 Kz</span></div>
+          <div class="pem-row"><span class="rl">− Saídas do Pemalar</span><span class="rv nr" id="d-pem-saidas">0,00 Kz</span></div>
+          <div class="pem-row sep big"><span class="rl">Lucro líquido</span><span class="rv" id="d-pem-lucro" style="color:var(--green)">0,00 Kz</span></div>
+        </div>
+        <div class="pem-col">
+          <div class="clb">Comissões · só visualização</div>
+          <div class="pem-row"><span class="rl">ONIROS (25% da Base)</span><span class="rv" style="color:var(--violet);font-family:'DM Mono',monospace;font-weight:600" id="d-oni-val">0,00 Kz</span></div>
+          <div class="pem-row" style="margin-top:6px"><span class="rl">Total operários registados</span><span class="rv ns" id="d-ops-n">0</span></div>
+          <div class="pem-row"><span class="rl">Comissão operários</span><span class="rv" style="color:var(--blue);font-family:'DM Mono',monospace;font-weight:600" id="d-ops-val">0,00 Kz</span></div>
+          <div class="pem-row sep big"><span class="rl">Total comissões</span><span class="rv nr" id="d-com-tot">0,00 Kz</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="bud-cards">
+      <div class="bud-card">
+        <div class="card-dh"><div class="dh-ico" style="background:var(--pink-bg)">📣</div>Marketing (10.5%)</div>
+        <div class="bud-body">
+          <div class="bud-rows">
+            <div class="bud-row"><span class="bl">Budget alocado</span><span class="bv" style="color:var(--pink)" id="d-mkt-aloc">0,00 Kz</span></div>
+            <div class="bud-row"><span class="bl">Despesas registadas</span><span class="bv nr" id="d-mkt-gasto">0,00 Kz</span></div>
+            <div class="bud-row sep"><span class="bl">Saldo disponível</span><span class="bv" id="d-mkt-sal" style="color:var(--pink)">0,00 Kz</span></div>
+          </div>
+          <div class="pbar-labels"><span id="d-mkt-pct">0% usado</span><span id="d-mkt-rest">100% livre</span></div>
+          <div class="pbar"><div class="pbar-fill" id="d-mkt-bar" style="background:var(--pink);width:0%"></div></div>
+        </div>
+      </div>
+      <div class="bud-card">
+        <div class="card-dh"><div class="dh-ico" style="background:var(--amber-bg)">🔧</div>Materiais (10.5%)</div>
+        <div class="bud-body">
+          <div class="bud-rows">
+            <div class="bud-row"><span class="bl">Budget alocado</span><span class="bv" style="color:var(--amber)" id="d-mat-aloc">0,00 Kz</span></div>
+            <div class="bud-row"><span class="bl">Despesas registadas</span><span class="bv nr" id="d-mat-gasto">0,00 Kz</span></div>
+            <div class="bud-row sep"><span class="bl">Saldo disponível</span><span class="bv" id="d-mat-sal" style="color:var(--amber)">0,00 Kz</span></div>
+          </div>
+          <div class="pbar-labels"><span id="d-mat-pct">0% usado</span><span id="d-mat-rest">100% livre</span></div>
+          <div class="pbar"><div class="pbar-fill" id="d-mat-bar" style="background:var(--amber);width:0%"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="com-cards">
+      <div class="com-card">
+        <div class="card-dh"><div class="dh-ico" style="background:var(--violet-bg)">🤝</div>Comissão ONIROS</div>
+        <div class="com-body">
+          <div class="com-row"><span class="cl">Base total acumulada</span></div>
+          <div class="com-row"><span class="cv" style="color:var(--t2);font-size:12px" id="c-oni-base">0,00 Kz</span></div>
+          <div class="com-row" style="margin-top:6px"><span class="cl">Comissão total (25%)</span></div>
+          <div class="com-row"><span class="cv" style="color:var(--violet)" id="c-oni-val">0,00 Kz</span></div>
+        </div>
+      </div>
+      <div class="com-card">
+        <div class="card-dh"><div class="dh-ico" style="background:var(--blue-bg)">👷</div>Comissão Operários</div>
+        <div class="com-body">
+          <div class="com-row"><span class="cl">Total operários (Σ)</span><span class="cv" style="color:var(--t2);font-size:13px" id="c-ops-n">0</span></div>
+          <div class="com-row" style="margin-top:6px"><span class="cl">Total comissão</span></div>
+          <div class="com-row"><span class="cv" style="color:var(--blue)" id="c-ops-val">0,00 Kz</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('mov')" id="tab-mov">
+      <span class="dot" style="background:var(--green)"></span>Movimentos
+    </button>
+    <button class="tab" onclick="switchTab('sai')" id="tab-sai">
+      <span class="dot" style="background:var(--red)"></span>Saídas / Despesas
+    </button>
+    <button class="tab" onclick="switchTab('stk')" id="tab-stk">
+      <span class="dot" style="background:var(--orange)"></span>Stock de Materiais
+    </button>
+  </div>
+
+  <!-- PANEL: MOVIMENTOS -->
+  <div class="panel active" id="panel-mov">
+    <div class="fcard">
+      <div class="flbl">Novo movimento</div>
+      <div class="fg fg-7">
+        <div class="fl"><label>Data e hora</label><input type="datetime-local" id="m-dt"></div>
+        <div class="fl"><label>Descrição</label><input type="text" id="m-desc" placeholder="Ex: Limpeza estofado, colchão, interior carro, cortinas..."></div>
+        <div class="fl"><label>Tipo</label>
+          <select id="m-tipo"><option value="Entrada">Entrada</option><option value="Saída">Saída</option></select>
+        </div>
+        <div class="fl"><label>Valor (Kz)</label><input type="number" id="m-val" placeholder="0.00" min="0" step="0.01"></div>
+        <div class="fl"><label>Transporte (Kz)</label><input type="number" id="m-trp" placeholder="0.00" min="0" step="0.01"></div>
+        <div class="fl"><label>Nº Operários</label><input type="number" id="m-ops" placeholder="0" min="0" step="1"></div>
+        <div class="fl"><label>Comissão / Op. (Kz)</label><input type="number" id="m-com" placeholder="0.00" min="0" step="0.01"></div>
+      </div>
+      <div class="preview" id="m-prev">
+        <span>Base: <strong id="pv-base">—</strong></span>
+        <span>Pemalar 54%: <strong id="pv-pem" style="color:var(--teal)">—</strong></span>
+        <span>ONIROS 25%: <strong id="pv-oni" style="color:var(--violet)">—</strong></span>
+        <span>Marketing 10.5%: <strong id="pv-mkt" style="color:var(--pink)">—</strong></span>
+        <span>Materiais 10.5%: <strong id="pv-mat" style="color:var(--amber)">—</strong></span>
+        <span>Com. Op.: <strong id="pv-ct" style="color:var(--red)">—</strong></span>
+        <span>Lucro estimado: <strong id="pv-sal">—</strong></span>
+      </div>
+      <button class="btn-add" style="background:var(--green);color:var(--green-dk)" id="btn-add-mov" onclick="addMov()">+ Adicionar movimento</button>
+      <div class="ferr" id="m-err"></div>
+    </div>
+    <div class="tcard">
+      <div class="th2">
+        <div class="thl">
+          <span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--t2)">Movimentos</span>
+          <span class="cb" id="m-cnt">0</span>
+        </div>
+        <div class="th2-right">
+          <div class="fr">
+            <select id="m-ft" onchange="renderMov()">
+              <option value="">Todos</option><option value="Entrada">Entradas</option><option value="Saída">Saídas</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th><th>Descrição</th><th>Tipo</th>
+              <th class="r">Entrada</th><th class="r">Transporte</th><th class="r">Base</th>
+              <th class="r">Pemalar 54%</th><th class="r">ONIROS 25%</th>
+              <th class="r">Marketing</th><th class="r">Materiais</th>
+              <th class="r">Operários</th><th class="r">Com./Op.</th>
+              <th class="r">Total Com.</th><th class="r">Lucro</th><th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="m-tbody"></tbody>
+          <tfoot id="m-tfoot"></tfoot>
+        </table>
+      </div>
+      <div class="empty" id="m-empty">Nenhum movimento registado. Adicione o primeiro acima.</div>
+      <div class="leg">
+        <span><span class="dot" style="background:var(--green)"></span>Entrada</span>
+        <span><span class="dot" style="background:var(--teal)"></span>Pemalar 54%</span>
+        <span><span class="dot" style="background:var(--violet)"></span>ONIROS 25%</span>
+        <span><span class="dot" style="background:var(--pink)"></span>Marketing 10.5%</span>
+        <span><span class="dot" style="background:var(--amber)"></span>Materiais 10.5%</span>
+        <span>Lucro = Pemalar − Com. Operários − Saídas Pemalar</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL: SAÍDAS -->
+  <div class="panel" id="panel-sai">
+    <div class="fcard">
+      <div class="flbl">Registar saída / despesa</div>
+      <div class="fg fg-5">
+        <div class="fl"><label>Data e hora</label><input type="datetime-local" id="s-dt"></div>
+        <div class="fl"><label>Descrição</label><input type="text" id="s-desc" placeholder="Ex: Compra detergentes, equipamento limpeza..."></div>
+        <div class="fl"><label>Origem do dinheiro</label>
+          <select id="s-orig">
+            <option value="pemalar">💼 Pemalar (54%)</option>
+            <option value="marketing">📣 Marketing (10.5%)</option>
+            <option value="materiais">🔧 Materiais (10.5%)</option>
+          </select>
+        </div>
+        <div class="fl"><label>Categoria</label>
+          <select id="s-cat">
+            <option>Materiais</option><option>Produtos</option><option>Maquinaria / Equipamento</option>
+            <option>Publicidade / Campanha</option><option>Agência / Serviço</option>
+            <option>Combustível</option><option>Manutenção</option><option>Rendas / Instalações</option>
+            <option>Salários / Pessoal</option><option>Outro</option>
+          </select>
+        </div>
+        <div class="fl"><label>Valor (Kz)</label><input type="number" id="s-val" placeholder="0.00" min="0" step="0.01"></div>
+      </div>
+      <div class="sprev" id="s-prev">
+        <span>Saldo disponível na origem: <strong id="s-prev-sal" style="color:var(--green)">—</strong></span>
+        <span>Após esta saída: <strong id="s-prev-after">—</strong></span>
+      </div>
+      <button class="btn-add" style="background:var(--red);color:#fff" id="btn-add-sai" onclick="addSaida()">− Registar saída</button>
+      <div class="ferr" id="s-err"></div>
+    </div>
+    <div class="tcard">
+      <div class="th2">
+        <div class="thl">
+          <span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--t2)">Saídas / Despesas</span>
+          <span class="cb" id="s-cnt">0</span>
+        </div>
+        <div class="th2-right">
+          <div class="fr">
+            <select id="s-ft" onchange="renderSaidas()">
+              <option value="">Todas origens</option>
+              <option value="pemalar">💼 Pemalar</option>
+              <option value="marketing">📣 Marketing</option>
+              <option value="materiais">🔧 Materiais</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th><th>Descrição</th><th>Categoria</th><th>Origem</th>
+              <th class="r">Valor</th><th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="s-tbody"></tbody>
+          <tfoot id="s-tfoot"></tfoot>
+        </table>
+      </div>
+      <div class="empty" id="s-empty">Nenhuma saída registada.</div>
+      <div class="leg">
+        <span><span class="dot" style="background:var(--teal)"></span>Origem: Pemalar</span>
+        <span><span class="dot" style="background:var(--pink)"></span>Origem: Marketing</span>
+        <span><span class="dot" style="background:var(--amber)"></span>Origem: Materiais</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL: STOCK -->
+  <div class="panel" id="panel-stk">
+
+    <!-- Stock Alert Banner -->
+    <div class="stk-alert-banner" id="stk-alert-banner">
+      <span style="font-size:16px">⚠️</span>
+      <span id="stk-alert-text" style="color:var(--red);font-weight:600"></span>
+    </div>
+
+    <!-- Stock Summary Cards -->
+    <div class="stk-summary">
+      <div class="smet"><div class="lb">Total Materiais</div><div class="vl" id="stk-s-total" style="color:var(--orange)">0</div></div>
+      <div class="smet"><div class="lb">Valor Total em Stock</div><div class="vl" id="stk-s-valor" style="color:var(--green)">0,00 Kz</div></div>
+      <div class="smet"><div class="lb">Materiais Esgotados</div><div class="vl" id="stk-s-rutura" style="color:var(--red)">0</div></div>
+      <div class="smet"><div class="lb">Stock Baixo</div><div class="vl" id="stk-s-baixo" style="color:var(--amber)">0</div></div>
+      <div class="smet"><div class="lb">Movimentos Registados</div><div class="vl" id="stk-s-movs" style="color:var(--blue)">0</div></div>
+    </div>
+
+    <!-- Formulário novo material -->
+    <div class="fcard">
+      <div class="flbl">Registar material no stock</div>
+      <div class="fg fg-stk">
+        <div class="fl">
+          <label>Código / Ref. <span style="color:var(--green);font-size:9px;font-weight:600;letter-spacing:.5px">● AUTO</span></label>
+          <input type="text" id="stk-cod" readonly style="background:var(--bg4);color:var(--teal);font-family:'DM Mono',monospace;cursor:default;border-color:rgba(46,191,170,0.3);" placeholder="gerado automaticamente">
+        </div>
+        <div class="fl">
+          <label>Material <span style="color:var(--t3);font-weight:400;text-transform:none;letter-spacing:0">(escrever ou selecionar)</span></label>
+          <input type="text" id="stk-nome" placeholder="Ex: Clean Pyperox, Sabão líquido..." list="mat-sugestoes">
+          <datalist id="mat-sugestoes">
+            <option value="Aspirador de Panela">
+            <option value="Escova Manual">
+            <option value="Escova Rotativa">
+            <option value="Broquim">
+            <option value="Pulverizador de Plantas">
+            <option value="Luvas de Higiene">
+            <option value="Omo (detergente em pó)">
+            <option value="Sabão Líquido">
+            <option value="Clean Pyperox">
+            <option value="Yellow Pain">
+            <option value="Lixívia">
+            <option value="Detergente Estofado">
+            <option value="Detergente Colchão">
+            <option value="Detergente Interior Carro">
+            <option value="Detergente Cortinas">
+            <option value="Esponja de Limpeza">
+            <option value="Pano de Microfibra">
+            <option value="Saco de Lixo">
+          </datalist>
+        </div>
+        <div class="fl"><label>Categoria</label>
+          <select id="stk-cat" onchange="autoGenCod()">
+            <option>Equipamentos</option>
+            <option>Detergentes e Químicos</option>
+            <option>Higiene e Protecção</option>
+            <option>Acessórios de Limpeza</option>
+            <option>Outro</option>
+          </select>
+        </div>
+        <div class="fl"><label>Qtd. em stock (unid.)</label><input type="number" id="stk-qtd" placeholder="0" min="0" step="1"></div>
+        <div class="fl"><label>Alerta quando ≤ (unid.)</label><input type="number" id="stk-min" placeholder="5" min="0" step="1"></div>
+        <div class="fl"><label>Custo unitário (Kz)</label><input type="number" id="stk-preco" placeholder="0.00" min="0" step="0.01"></div>
+      </div>
+      <div class="sprev" style="margin-top:12px">
+        <span>Valor total em stock: <strong id="stk-prev-val" style="color:var(--orange)">—</strong></span>
+        <span>Custo unitário: <strong id="stk-prev-unit">—</strong></span>
+      </div>
+      <button class="btn-add" style="background:var(--orange);color:#fff" id="btn-add-stk" onclick="addStk()">+ Adicionar material ao stock</button>
+      <div class="ferr" id="stk-err"></div>
+    </div>
+
+    <!-- Tabela Stock -->
+    <div class="tcard" style="margin-bottom:1.25rem">
+      <div class="th2">
+        <div class="thl">
+          <span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--t2)">Inventário de Materiais</span>
+          <span class="cb" id="stk-cnt">0</span>
+        </div>
+        <div class="th2-right">
+          <div class="fr">
+            <select id="stk-ft" onchange="renderStk()">
+              <option value="">Todas as categorias</option>
+              <option>Equipamentos</option>
+              <option>Detergentes e Químicos</option>
+              <option>Higiene e Protecção</option>
+              <option>Acessórios de Limpeza</option>
+              <option>Outro</option>
+            </select>
+          </div>
+          <div class="fr">
+            <select id="stk-ft-status" onchange="renderStk()">
+              <option value="">Todos estados</option>
+              <option value="ok">Disponível</option>
+              <option value="baixo">Stock baixo</option>
+              <option value="rutura">Esgotado</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Ref.</th><th>Material</th><th>Tipo</th>
+              <th class="r">Em Stock</th><th class="r">Alerta ≤</th>
+              <th class="r">Custo Unit.</th><th class="r">Valor Total</th>
+              <th>Estado</th><th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="stk-tbody"></tbody>
+          <tfoot id="stk-tfoot"></tfoot>
+        </table>
+      </div>
+      <div class="empty" id="stk-empty">Nenhum material em stock. Adicione acima.</div>
+    </div>
+
+    <!-- Formulário movimento de stock -->
+    <div class="fcard">
+      <div class="flbl">Registar movimento de material</div>
+      <div class="fg" style="grid-template-columns:160px 1fr 170px 110px 1fr 140px;">
+        <div class="fl"><label>Data e hora</label><input type="datetime-local" id="smov-dt"></div>
+        <div class="fl"><label>Material</label>
+          <select id="smov-prod"><option value="">— selecionar —</option></select>
+        </div>
+        <div class="fl"><label>Tipo de movimento</label>
+          <select id="smov-tipo">
+            <option value="entrada">📦 Compra / Reposição</option>
+            <option value="saida">🔨 Consumido em serviço</option>
+            <option value="ajuste">🔧 Ajuste de inventário</option>
+            <option value="devolucao">↩️ Devolução ao fornecedor</option>
+          </select>
+        </div>
+        <div class="fl"><label>Quantidade</label><input type="number" id="smov-qtd" placeholder="0" min="1" step="1"></div>
+        <div class="fl"><label>Ref. serviço / fornecedor</label><input type="text" id="smov-nota" placeholder="Ex: Limpeza colchão Dra. Ana, Compra Duka..."></div>
+        <div class="fl"><label>Custo unitário (Kz)</label><input type="number" id="smov-custo" placeholder="0.00" min="0" step="0.01"></div>
+      </div>
+      <div class="sprev" style="margin-top:12px" id="smov-prev-row">
+        <span>Stock atual: <strong id="smov-prev-atual" style="color:var(--orange)">—</strong></span>
+        <span>Após movimento: <strong id="smov-prev-after">—</strong></span>
+        <span>Custo total: <strong id="smov-prev-custo" style="color:var(--blue)">—</strong></span>
+      </div>
+      <button class="btn-add" style="background:var(--blue);color:#fff" id="btn-add-smov" onclick="addStkMov()">↕ Registar movimento</button>
+      <div class="ferr" id="smov-err"></div>
+    </div>
+
+    <!-- Tabela Movimentos de Stock -->
+    <div class="tcard">
+      <div class="th2">
+        <div class="thl">
+          <span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--t2)">Histórico de Movimentos</span>
+          <span class="cb" id="smov-cnt">0</span>
+        </div>
+        <div class="th2-right">
+          <div class="fr">
+            <select id="smov-ft" onchange="renderStkMovs()">
+              <option value="">Todos os tipos</option>
+              <option value="entrada">Compras / Reposição</option>
+              <option value="saida">Consumido em serviço</option>
+              <option value="ajuste">Ajustes</option>
+              <option value="devolucao">Devoluções</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th><th>Produto</th><th>Tipo</th>
+              <th class="r">Qtd.</th><th class="r">Custo Unit.</th><th class="r">Custo Total</th>
+              <th>Notas</th><th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="smov-tbody"></tbody>
+          <tfoot id="smov-tfoot"></tfoot>
+        </table>
+      </div>
+      <div class="empty" id="smov-empty">Nenhum movimento de stock registado.</div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- MODAL CONFIGURAÇÃO DB -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModalOut(event)">
+  <div class="modal">
+    <h2>⚙ Configurar Supabase</h2>
+    <p>Ligue o Sistema Pemalar a uma base de dados Supabase para guardar os dados permanentemente e partilhar entre dispositivos.</p>
+    <div class="modal-note">
+      <strong>📋 Execute também o SQL do Stock no Supabase:</strong>
+      <div class="sql-block">CREATE TABLE stock_produtos (
+  id BIGSERIAL PRIMARY KEY,
+  cod TEXT, nome TEXT, cat TEXT,
+  qtd NUMERIC DEFAULT 0, qtd_min NUMERIC DEFAULT 5,
+  preco NUMERIC DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE stock_movimentos (
+  id BIGSERIAL PRIMARY KEY,
+  dt TEXT, prod_id BIGINT, prod_nome TEXT,
+  tipo TEXT, qtd NUMERIC, custo NUMERIC DEFAULT 0,
+  nota TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE stock_produtos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE stock_movimentos ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "all" ON stock_produtos FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "all" ON stock_movimentos FOR ALL USING (true) WITH CHECK (true);</div>
+    </div>
+    <div class="modal-field"><label>Supabase URL</label><input type="text" id="cfg-url" placeholder="https://xxxxxxxxxxxx.supabase.co"></div>
+    <div class="modal-field"><label>Anon Key (público)</label><input type="text" id="cfg-key" placeholder="eyJhbGciOiJIUzI1NiIs..."></div>
+    <div class="modal-actions">
+      <button class="btn-cfg primary" onclick="saveConfig()">✓ Ligar e Sincronizar</button>
+      <button class="btn-cfg" onclick="closeModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDITAR MOVIMENTO -->
+<div class="modal-overlay" id="edit-mov-modal" onclick="closeEditMovModal(event)">
+  <div class="modal">
+    <h2>✏️ Editar Movimento</h2>
+    <p>Altere os campos necessários e guarde as alterações.</p>
+    <input type="hidden" id="edit-mov-id">
+    <div class="modal-grid">
+      <div class="modal-field"><label>Data e hora</label><input type="datetime-local" id="edit-mov-dt"></div>
+      <div class="modal-field"><label>Tipo</label>
+        <select id="edit-mov-tipo"><option value="Entrada">Entrada</option><option value="Saída">Saída</option></select>
+      </div>
+    </div>
+    <div class="modal-field"><label>Descrição</label><input type="text" id="edit-mov-desc"></div>
+    <div class="modal-grid">
+      <div class="modal-field"><label>Valor (Kz)</label><input type="number" id="edit-mov-val" min="0" step="0.01"></div>
+      <div class="modal-field"><label>Transporte (Kz)</label><input type="number" id="edit-mov-trp" min="0" step="0.01"></div>
+      <div class="modal-field"><label>Nº Operários</label><input type="number" id="edit-mov-ops" min="0" step="1"></div>
+      <div class="modal-field"><label>Comissão / Op. (Kz)</label><input type="number" id="edit-mov-com" min="0" step="0.01"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cfg primary" onclick="saveEditMov()">✓ Guardar alterações</button>
+      <button class="btn-cfg" onclick="document.getElementById('edit-mov-modal').classList.remove('open')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDITAR SAÍDA -->
+<div class="modal-overlay" id="edit-sai-modal" onclick="closeEditSaiModal(event)">
+  <div class="modal">
+    <h2>✏️ Editar Saída</h2>
+    <p>Altere os campos necessários e guarde as alterações.</p>
+    <input type="hidden" id="edit-sai-id">
+    <div class="modal-grid">
+      <div class="modal-field"><label>Data e hora</label><input type="datetime-local" id="edit-sai-dt"></div>
+      <div class="modal-field"><label>Valor (Kz)</label><input type="number" id="edit-sai-val" min="0" step="0.01"></div>
+    </div>
+    <div class="modal-field"><label>Descrição</label><input type="text" id="edit-sai-desc"></div>
+    <div class="modal-grid">
+      <div class="modal-field"><label>Origem</label>
+        <select id="edit-sai-orig">
+          <option value="pemalar">💼 Pemalar</option>
+          <option value="marketing">📣 Marketing</option>
+          <option value="materiais">🔧 Materiais</option>
+        </select>
+      </div>
+      <div class="modal-field"><label>Categoria</label>
+        <select id="edit-sai-cat">
+          <option>Materiais</option><option>Produtos</option><option>Maquinaria / Equipamento</option>
+          <option>Publicidade / Campanha</option><option>Agência / Serviço</option>
+          <option>Combustível</option><option>Manutenção</option><option>Rendas / Instalações</option>
+          <option>Salários / Pessoal</option><option>Outro</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cfg primary" onclick="saveEditSai()">✓ Guardar alterações</button>
+      <button class="btn-cfg" onclick="document.getElementById('edit-sai-modal').classList.remove('open')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDITAR PRODUTO STOCK -->
+<div class="modal-overlay" id="edit-stk-modal" onclick="closeEditStkModal(event)">
+  <div class="modal">
+    <h2>✏️ Editar Material</h2>
+    <p>Altere os dados do material. A quantidade deve ser alterada via movimentos de stock.</p>
+    <input type="hidden" id="edit-stk-id">
+    <div class="modal-grid">
+      <div class="modal-field"><label>Código / Ref.</label><input type="text" id="edit-stk-cod"></div>
+      <div class="modal-field"><label>Tipo de material</label>
+        <select id="edit-stk-cat">
+          <option>Equipamentos</option>
+          <option>Detergentes e Químicos</option>
+          <option>Higiene e Protecção</option>
+          <option>Acessórios de Limpeza</option>
+          <option>Outro</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-field"><label>Nome do material</label><input type="text" id="edit-stk-nome"></div>
+    <div class="modal-grid">
+      <div class="modal-field"><label>Qtd. em stock</label><input type="number" id="edit-stk-qtd" min="0" step="1"></div>
+      <div class="modal-field"><label>Alerta quando ≤</label><input type="number" id="edit-stk-min" min="0" step="1"></div>
+      <div class="modal-field"><label>Custo unitário (Kz)</label><input type="number" id="edit-stk-preco" min="0" step="0.01"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cfg primary" onclick="saveEditStk()">✓ Guardar alterações</button>
+      <button class="btn-cfg" onclick="document.getElementById('edit-stk-modal').classList.remove('open')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toasts"></div>
+
+<script>
+/* ═══════════════════════════════════
+   ESTADO & STORAGE
+═══════════════════════════════════ */
+let movs      = JSON.parse(localStorage.getItem('pem_movs')   || '[]');
+let saidas    = JSON.parse(localStorage.getItem('pem_saidas') || '[]');
+let stkProds  = JSON.parse(localStorage.getItem('pem_stk_prods') || '[]');
+let stkMovs   = JSON.parse(localStorage.getItem('pem_stk_movs')  || '[]');
+let DB = { url: localStorage.getItem('pem_db_url')||'', key: localStorage.getItem('pem_db_key')||'' };
+let dbConnected = false;
+
+// Migrar dados antigos
+if (!movs.length) {
+  ['pem3_movs','pem2_movs','pem_movs','pemalar_v4','pemalar_v3'].forEach(k => {
+    if (!movs.length) { const old=JSON.parse(localStorage.getItem(k)||'[]'); if(old.length) movs=old.map(m=>({...m,trp:m.trp||0})); }
+  });
+}
+
+/* ═══════════════════════════════════
+   HELPERS
+═══════════════════════════════════ */
+const nowL  = () => { const d=new Date(),p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const fKz   = v => (v===null||v===undefined||isNaN(v)) ? '—' : v.toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2})+' Kz';
+const fKzN  = v => (v===null||v===undefined||isNaN(v)) ? 0 : Number(v.toFixed(2));
+const fDate = s => { if(!s)return'—'; const d=new Date(s); if(isNaN(d))return s; return d.toLocaleDateString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}); };
+const showErr=(id,msg)=>{const e=document.getElementById(id);e.textContent=msg;e.style.display=msg?'block':'none';};
+const saveLocal=()=>{
+  localStorage.setItem('pem_movs',JSON.stringify(movs));
+  localStorage.setItem('pem_saidas',JSON.stringify(saidas));
+  localStorage.setItem('pem_stk_prods',JSON.stringify(stkProds));
+  localStorage.setItem('pem_stk_movs',JSON.stringify(stkMovs));
+};
+
+function toast(msg, type='info', dur=3000) {
+  const c=document.getElementById('toasts');
+  const t=document.createElement('div');
+  const ico=type==='success'?'✓':type==='error'?'✕':type==='warn'?'⚠':'ℹ';
+  t.className=`toast ${type}`;
+  t.innerHTML=`<span>${ico}</span><span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';t.style.transform='translateY(10px)';t.style.transition='all .3s';setTimeout(()=>t.remove(),300);},dur);
+}
+
+/* ═══════════════════════════════════
+   SUPABASE API
+═══════════════════════════════════ */
+async function sbFetch(table, method='GET', body=null, id=null) {
+  if (!DB.url || !DB.key) throw new Error('DB não configurada');
+  let url = `${DB.url}/rest/v1/${table}`;
+  if (id) url += `?id=eq.${id}`;
+  if (method === 'GET') url += (url.includes('?')?'&':'?') + 'order=created_at.desc&limit=2000';
+  const opts = {
+    method,
+    headers: { 'apikey': DB.key, 'Authorization': `Bearer ${DB.key}`, 'Content-Type': 'application/json', 'Prefer': method==='POST'?'return=representation':'' }
+  };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(url, opts);
+  if (!res.ok) {
+    const err = await res.json().catch(()=>({}));
+    const e = new Error(err.message || 'HTTP ' + res.status);
+    e.status = res.status;
+    throw e;
+  }
+  if (method==='DELETE') return null;
+  return res.json();
+}
+
+// Retorna [] silenciosamente se a tabela nao existir (404)
+async function sbFetchSafe(table) {
+  try { return await sbFetch(table); }
+  catch(e) {
+    if (e.status === 404) {
+      console.warn('Tabela "' + table + '" nao encontrada. Execute o SQL no Supabase.');
+      return [];
+    }
+    throw e;
+  }
+}
+
+async function dbLoadAll() {
+  setBannerLoading();
+  try {
+    // Tabelas principais - erro aqui bloqueia a ligacao
+    const [m, s] = await Promise.all([sbFetch('movimentos'), sbFetch('saidas')]);
+    movs   = (m||[]).map(r=>({id:r.id,dt:r.dt,desc:r.descricao||r.desc||'',tipo:r.tipo,val:Number(r.val),trp:Number(r.trp)||0,ops:Number(r.ops)||0,com:Number(r.com)||0}));
+    saidas = (s||[]).map(r=>({id:r.id,dt:r.dt,desc:r.descricao||r.desc||'',orig:r.orig,cat:r.cat,val:Number(r.val)}));
+
+    // Tabelas de stock - opcionais, 404 usa dados locais
+    const [sp, sm] = await Promise.all([sbFetchSafe('stock_produtos'), sbFetchSafe('stock_movimentos')]);
+    if (Array.isArray(sp) && sp.length > 0)
+      stkProds = sp.map(r=>({id:r.id,cod:r.cod,nome:r.nome,cat:r.cat,qtd:Number(r.qtd)||0,qtd_min:Number(r.qtd_min)||5,preco:Number(r.preco)||0}));
+    if (Array.isArray(sm) && sm.length > 0)
+      stkMovs = sm.map(r=>({id:r.id,dt:r.dt,prod_id:r.prod_id,prod_nome:r.prod_nome,tipo:r.tipo,qtd:Number(r.qtd),custo:Number(r.custo)||0,nota:r.nota||''}));
+
+    saveLocal(); dbConnected=true; setBannerConnected(); renderAll(); autoGenCod();
+
+    const stkMissing = Array.isArray(sp) && sp.length === 0 && Array.isArray(sm) && sm.length === 0;
+    if (stkMissing) {
+      toast('Supabase ligado — Stock em modo local (crie as tabelas de stock no SQL Editor)', 'info', 7000);
+    } else {
+      toast('Dados carregados do Supabase!', 'success');
+    }
+  } catch(e) { dbConnected=false; setBannerError(e.message); toast('Erro ao ligar: '+e.message,'error',5000); }
+}
+
+async function dbIns(table, body) {
+  if (!dbConnected) return body;
+  try { const [row]=await sbFetch(table,'POST',body); return {...body,id:row.id}; }
+  catch(e) { toast('Erro ao guardar: '+e.message,'error'); return body; }
+}
+async function dbUpd(table, id, body) {
+  if (!dbConnected) return;
+  try { await sbFetch(table,'PATCH',body,id); }
+  catch(e) { toast('Erro ao actualizar: '+e.message,'error'); }
+}
+async function dbDel(table, id) {
+  if (!dbConnected) return;
+  try { await sbFetch(table,'DELETE',null,id); }
+  catch(e) { toast('Erro ao eliminar: '+e.message,'error'); }
+}
+
+/* ═══════════════════════════════════
+   BANNER UI
+═══════════════════════════════════ */
+function setBannerLoading(){const b=document.getElementById('db-banner');b.className='db-banner loading';document.getElementById('db-dot').className='db-dot spin';document.getElementById('db-label').textContent='A ligar ao Supabase...';document.getElementById('db-sub').textContent=DB.url;document.getElementById('btn-sync').style.display='none';document.getElementById('btn-disconnect').style.display='none';}
+function setBannerConnected(){const b=document.getElementById('db-banner');b.className='db-banner connected';document.getElementById('db-dot').className='db-dot on';document.getElementById('db-label').textContent='Supabase conectado';document.getElementById('db-sub').textContent=DB.url;document.getElementById('btn-sync').style.display='';document.getElementById('btn-disconnect').style.display='';}
+function setBannerError(msg){const b=document.getElementById('db-banner');b.className='db-banner disconnected';document.getElementById('db-dot').className='db-dot off';document.getElementById('db-label').textContent='Erro de ligação';document.getElementById('db-sub').textContent=msg;document.getElementById('btn-sync').style.display='none';document.getElementById('btn-disconnect').style.display='';}
+function setBannerLocal(){const b=document.getElementById('db-banner');b.className='db-banner disconnected';document.getElementById('db-dot').className='db-dot off';document.getElementById('db-label').textContent='Base de dados não configurada';document.getElementById('db-sub').textContent='Os dados estão guardados localmente nesta sessão';document.getElementById('btn-sync').style.display='none';document.getElementById('btn-disconnect').style.display='none';}
+
+/* ═══════════════════════════════════
+   MODALS
+═══════════════════════════════════ */
+function openModal(){document.getElementById('cfg-url').value=DB.url;document.getElementById('cfg-key').value=DB.key;document.getElementById('modal-overlay').classList.add('open');}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
+function closeModalOut(e){if(e.target===document.getElementById('modal-overlay'))closeModal();}
+function closeEditMovModal(e){if(e.target===document.getElementById('edit-mov-modal'))document.getElementById('edit-mov-modal').classList.remove('open');}
+function closeEditSaiModal(e){if(e.target===document.getElementById('edit-sai-modal'))document.getElementById('edit-sai-modal').classList.remove('open');}
+function closeEditStkModal(e){if(e.target===document.getElementById('edit-stk-modal'))document.getElementById('edit-stk-modal').classList.remove('open');}
+
+async function saveConfig(){
+  const url=document.getElementById('cfg-url').value.trim().replace(/\/$/,'');
+  const key=document.getElementById('cfg-key').value.trim();
+  if(!url||!key){toast('Preencha URL e Key','error');return;}
+  DB={url,key};localStorage.setItem('pem_db_url',url);localStorage.setItem('pem_db_key',key);
+  closeModal(); await dbLoadAll();
+}
+function disconnectDB(){dbConnected=false;DB={url:'',key:''};localStorage.removeItem('pem_db_url');localStorage.removeItem('pem_db_key');setBannerLocal();toast('Desligado','info');}
+async function syncNow(){await dbLoadAll();}
+
+/* ═══════════════════════════════════
+   CÁLCULOS
+═══════════════════════════════════ */
+function calcRow(m){
+  const isIn=m.tipo==='Entrada';
+  const trp=m.trp||0;
+  const base=isIn?Math.max(0,m.val-trp):null;
+  const pem=base!==null?base*0.54:null;
+  const oni=base!==null?base*0.25:null;
+  const mkt=base!==null?base*0.105:null;
+  const mat=base!==null?base*0.105:null;
+  const comTot=(m.ops||0)*(m.com||0);
+  const lucro=pem!==null?pem-comTot:null;
+  return{isIn,trp,base,pem,oni,mkt,mat,comTot,lucro};
+}
+function totals(){
+  let tE=0,tBase=0,tPem=0,tOni=0,tMkt=0,tMat=0,tCom=0,opsN=0;
+  movs.forEach(m=>{const c=calcRow(m);if(c.isIn){tE+=m.val;tBase+=c.base||0;tPem+=c.pem||0;tOni+=c.oni||0;tMkt+=c.mkt||0;tMat+=c.mat||0;}tCom+=c.comTot;if(c.isIn&&m.ops)opsN+=m.ops;});
+  let sPem=0,sMkt=0,sMat=0;
+  saidas.forEach(s=>{if(s.orig==='pemalar')sPem+=s.val;else if(s.orig==='marketing')sMkt+=s.val;else if(s.orig==='materiais')sMat+=s.val;});
+  return{tE,tBase,tPem,tOni,tMkt,tMat,tCom,opsN,sPem,sMkt,sMat,lucro:tPem-tCom-sPem,mktSal:tMkt-sMkt,matSal:tMat-sMat};
+}
+
+function stkStatus(p){
+  if(p.qtd<=0) return {label:'Esgotado',cls:'out',key:'rutura'};
+  if(p.qtd<=p.qtd_min) return {label:'Stock Baixo',cls:'low',key:'baixo'};
+  return {label:'Disponível',cls:'ok',key:'ok'};
+}
+
+/* ═══════════════════════════════════
+   TABS & PREVIEW
+═══════════════════════════════════ */
+function switchTab(name){
+  ['mov','sai','stk'].forEach(t=>{
+    document.getElementById('panel-'+t).classList.toggle('active',t===name);
+    document.getElementById('tab-'+t).classList.toggle('active',t===name);
+  });
+  if(name==='sai') updateSaldoPreview();
+  if(name==='stk') populateStkSelect();
+}
+function previewMov(){
+  const val=parseFloat(document.getElementById('m-val').value)||0;
+  const trp=parseFloat(document.getElementById('m-trp').value)||0;
+  const opN=parseInt(document.getElementById('m-ops').value)||0;
+  const com=parseFloat(document.getElementById('m-com').value)||0;
+  const tipo=document.getElementById('m-tipo').value;
+  const base=tipo==='Entrada'?Math.max(0,val-trp):null;
+  const pem=base!==null?base*0.54:null;
+  const oni=base!==null?base*0.25:null;
+  const mkt=base!==null?base*0.105:null;
+  const mat=base!==null?base*0.105:null;
+  const ct=opN*com;
+  const sal=pem!==null?pem-ct:null;
+  const prev=document.getElementById('m-prev');
+  if(val>0||trp>0||opN>0||com>0){
+    prev.style.display='flex';
+    document.getElementById('pv-base').textContent=base!==null?fKz(base):'—';
+    document.getElementById('pv-pem').textContent=pem!==null?fKz(pem):'—';
+    document.getElementById('pv-oni').textContent=oni!==null?fKz(oni):'—';
+    document.getElementById('pv-mkt').textContent=mkt!==null?fKz(mkt):'—';
+    document.getElementById('pv-mat').textContent=mat!==null?fKz(mat):'—';
+    document.getElementById('pv-ct').textContent=fKz(ct);
+    const ss=document.getElementById('pv-sal');
+    ss.textContent=sal!==null?fKz(sal):'—';
+    ss.style.color=sal!==null&&sal<0?'var(--red)':'var(--green)';
+  } else prev.style.display='none';
+}
+function updateSaldoPreview(){
+  const t=totals();
+  const orig=document.getElementById('s-orig').value;
+  const val=parseFloat(document.getElementById('s-val').value)||0;
+  let sal=0;
+  if(orig==='pemalar')sal=t.tPem-t.tCom-t.sPem;
+  else if(orig==='marketing')sal=t.mktSal;
+  else if(orig==='materiais')sal=t.matSal;
+  const ss=document.getElementById('s-prev-sal');
+  ss.textContent=fKz(sal);ss.style.color=sal<0?'var(--red)':'var(--green)';
+  const after=sal-val;
+  const sa=document.getElementById('s-prev-after');
+  sa.textContent=val>0?fKz(after):'—';sa.style.color=after<0?'var(--red)':'var(--green)';
+}
+function updateStkPreview(){
+  const qtd=parseFloat(document.getElementById('stk-qtd').value)||0;
+  const preco=parseFloat(document.getElementById('stk-preco').value)||0;
+  document.getElementById('stk-prev-val').textContent=qtd>0&&preco>0?fKz(qtd*preco):'—';
+  document.getElementById('stk-prev-unit').textContent=preco>0?fKz(preco):' — ';
+}
+function updateStkMovPreview(){
+  const prodId=parseInt(document.getElementById('smov-prod').value);
+  const qtd=parseFloat(document.getElementById('smov-qtd').value)||0;
+  const custo=parseFloat(document.getElementById('smov-custo').value)||0;
+  const tipo=document.getElementById('smov-tipo').value;
+  const prod=stkProds.find(p=>p.id===prodId);
+  const atualEl=document.getElementById('smov-prev-atual');
+  const afterEl=document.getElementById('smov-prev-after');
+  const custoEl=document.getElementById('smov-prev-custo');
+  if(prod){
+    atualEl.textContent=prod.qtd+' un.';
+    let afterQtd=prod.qtd;
+    if(tipo==='entrada'||tipo==='devolucao')afterQtd+=qtd;
+    else if(tipo==='saida')afterQtd-=qtd;
+    else if(tipo==='ajuste')afterQtd=qtd;
+    afterEl.textContent=qtd>0?afterQtd+' un.':'—';
+    afterEl.style.color=afterQtd<0?'var(--red)':afterQtd<=prod.qtd_min?'var(--amber)':'var(--green)';
+  } else { atualEl.textContent='—'; afterEl.textContent='—'; }
+  custoEl.textContent=qtd>0&&custo>0?fKz(qtd*custo):'—';
+}
+
+function populateStkSelect(){
+  const sel=document.getElementById('smov-prod');
+  sel.innerHTML='<option value="">— selecionar —</option>';
+  stkProds.forEach(p=>{
+    const o=document.createElement('option');
+    o.value=p.id; o.textContent=`${p.cod?p.cod+' — ':''}${p.nome} (${p.qtd} un.)`;
+    sel.appendChild(o);
+  });
+}
+
+/* ═══════════════════════════════════
+   ADD / DELETE / EDIT — MOVIMENTOS
+═══════════════════════════════════ */
+async function addMov(){
+  const desc=document.getElementById('m-desc').value.trim();
+  const val=parseFloat(document.getElementById('m-val').value);
+  const trp=parseFloat(document.getElementById('m-trp').value)||0;
+  const tipo=document.getElementById('m-tipo').value;
+  const dt=document.getElementById('m-dt').value;
+  const opN=parseInt(document.getElementById('m-ops').value)||0;
+  const com=parseFloat(document.getElementById('m-com').value)||0;
+  if(!desc)return showErr('m-err','Preencha a descrição.');
+  if(isNaN(val)||val<=0)return showErr('m-err','Insira um valor válido.');
+  if(!dt)return showErr('m-err','Selecione a data e hora.');
+  showErr('m-err','');
+  const btn=document.getElementById('btn-add-mov');
+  btn.disabled=true;btn.textContent='A guardar...';
+  let m={id:Date.now(),dt,desc,tipo,val,trp,ops:opN,com};
+  m=await dbIns('movimentos',{dt,descricao:desc,tipo,val,trp,ops:opN,com}).catch(()=>m);
+  if(dbConnected){const r=m;m={...r,desc:r.descricao||desc};}
+  movs.unshift({id:m.id,dt,desc,tipo,val,trp,ops:opN,com});
+  saveLocal();
+  ['m-desc','m-val','m-trp','m-ops','m-com'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('m-dt').value=nowL();
+  document.getElementById('m-prev').style.display='none';
+  btn.disabled=false;btn.textContent='+ Adicionar movimento';
+  toast('Movimento guardado!','success');renderAll();
+}
+
+function openEditMov(id){
+  const m=movs.find(x=>x.id===id); if(!m)return;
+  document.getElementById('edit-mov-id').value=id;
+  document.getElementById('edit-mov-dt').value=m.dt||nowL();
+  document.getElementById('edit-mov-desc').value=m.desc||'';
+  document.getElementById('edit-mov-tipo').value=m.tipo||'Entrada';
+  document.getElementById('edit-mov-val').value=m.val||0;
+  document.getElementById('edit-mov-trp').value=m.trp||0;
+  document.getElementById('edit-mov-ops').value=m.ops||0;
+  document.getElementById('edit-mov-com').value=m.com||0;
+  document.getElementById('edit-mov-modal').classList.add('open');
+}
+async function saveEditMov(){
+  const id=parseInt(document.getElementById('edit-mov-id').value);
+  const idx=movs.findIndex(x=>x.id===id); if(idx<0)return;
+  const dt=document.getElementById('edit-mov-dt').value;
+  const desc=document.getElementById('edit-mov-desc').value.trim();
+  const tipo=document.getElementById('edit-mov-tipo').value;
+  const val=parseFloat(document.getElementById('edit-mov-val').value)||0;
+  const trp=parseFloat(document.getElementById('edit-mov-trp').value)||0;
+  const ops=parseInt(document.getElementById('edit-mov-ops').value)||0;
+  const com=parseFloat(document.getElementById('edit-mov-com').value)||0;
+  if(!desc||val<=0){toast('Preencha descrição e valor','error');return;}
+  await dbUpd('movimentos',id,{dt,descricao:desc,tipo,val,trp,ops,com});
+  movs[idx]={...movs[idx],dt,desc,tipo,val,trp,ops,com};
+  saveLocal();
+  document.getElementById('edit-mov-modal').classList.remove('open');
+  toast('Movimento actualizado!','success');renderAll();
+}
+
+async function delMov(id){
+  if(!confirm('Eliminar este movimento?'))return;
+  await dbDel('movimentos',id);
+  movs=movs.filter(m=>m.id!==id);
+  saveLocal();renderAll();toast('Movimento eliminado','info');
+}
+
+/* ═══════════════════════════════════
+   ADD / DELETE / EDIT — SAÍDAS
+═══════════════════════════════════ */
+async function addSaida(){
+  const desc=document.getElementById('s-desc').value.trim();
+  const val=parseFloat(document.getElementById('s-val').value);
+  const dt=document.getElementById('s-dt').value;
+  const orig=document.getElementById('s-orig').value;
+  const cat=document.getElementById('s-cat').value;
+  if(!desc)return showErr('s-err','Preencha a descrição.');
+  if(isNaN(val)||val<=0)return showErr('s-err','Insira um valor válido.');
+  if(!dt)return showErr('s-err','Selecione a data e hora.');
+  showErr('s-err','');
+  const btn=document.getElementById('btn-add-sai');
+  btn.disabled=true;btn.textContent='A guardar...';
+  let s={id:Date.now(),dt,desc,orig,cat,val};
+  const r=await dbIns('saidas',{dt,descricao:desc,orig,cat,val}).catch(()=>s);
+  if(r.id)s.id=r.id;
+  saidas.unshift(s);saveLocal();
+  ['s-desc','s-val'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('s-dt').value=nowL();
+  btn.disabled=false;btn.textContent='− Registar saída';
+  toast('Saída registada!','success');renderAll();
+}
+
+function openEditSai(id){
+  const s=saidas.find(x=>x.id===id);if(!s)return;
+  document.getElementById('edit-sai-id').value=id;
+  document.getElementById('edit-sai-dt').value=s.dt||nowL();
+  document.getElementById('edit-sai-desc').value=s.desc||'';
+  document.getElementById('edit-sai-orig').value=s.orig||'pemalar';
+  document.getElementById('edit-sai-cat').value=s.cat||'Materiais';
+  document.getElementById('edit-sai-val').value=s.val||0;
+  document.getElementById('edit-sai-modal').classList.add('open');
+}
+async function saveEditSai(){
+  const id=parseInt(document.getElementById('edit-sai-id').value);
+  const idx=saidas.findIndex(x=>x.id===id);if(idx<0)return;
+  const dt=document.getElementById('edit-sai-dt').value;
+  const desc=document.getElementById('edit-sai-desc').value.trim();
+  const orig=document.getElementById('edit-sai-orig').value;
+  const cat=document.getElementById('edit-sai-cat').value;
+  const val=parseFloat(document.getElementById('edit-sai-val').value)||0;
+  if(!desc||val<=0){toast('Preencha descrição e valor','error');return;}
+  await dbUpd('saidas',id,{dt,descricao:desc,orig,cat,val});
+  saidas[idx]={...saidas[idx],dt,desc,orig,cat,val};
+  saveLocal();
+  document.getElementById('edit-sai-modal').classList.remove('open');
+  toast('Saída actualizada!','success');renderAll();
+}
+
+async function delSai(id){
+  if(!confirm('Eliminar esta saída?'))return;
+  await dbDel('saidas',id);
+  saidas=saidas.filter(x=>x.id!==id);
+  saveLocal();renderAll();toast('Saída eliminada','info');
+}
+
+/* ═══════════════════════════════════
+   AUTO-GERAÇÃO DE CÓDIGO / REF.
+═══════════════════════════════════ */
+const CAT_PREFIX = {
+  'Equipamentos':           'EQP',
+  'Detergentes e Químicos': 'DET',
+  'Higiene e Protecção':    'HIG',
+  'Acessórios de Limpeza':  'ACS',
+  'Outro':                  'OUT',
+};
+
+// Mapeamento automático: material → categoria
+const MAT_CAT = {
+  'Aspirador de Panela':        'Equipamentos',
+  'Escova Rotativa':            'Equipamentos',
+  'Pulverizador de Plantas':    'Equipamentos',
+  'Escova Manual':              'Acessórios de Limpeza',
+  'Broquim':                    'Acessórios de Limpeza',
+  'Esponja de Limpeza':         'Acessórios de Limpeza',
+  'Pano de Microfibra':         'Acessórios de Limpeza',
+  'Saco de Lixo':               'Acessórios de Limpeza',
+  'Omo (detergente em pó)':     'Detergentes e Químicos',
+  'Sabão Líquido':              'Detergentes e Químicos',
+  'Clean Pyperox':              'Detergentes e Químicos',
+  'Yellow Pain':                'Detergentes e Químicos',
+  'Lixívia':                    'Detergentes e Químicos',
+  'Detergente Estofado':        'Detergentes e Químicos',
+  'Detergente Colchão':         'Detergentes e Químicos',
+  'Detergente Interior Carro':  'Detergentes e Químicos',
+  'Detergente Cortinas':        'Detergentes e Químicos',
+  'Luvas de Higiene':           'Higiene e Protecção',
+};
+function autoGenCod() {
+  const cat = document.getElementById('stk-cat').value;
+  const prefix = CAT_PREFIX[cat] || 'STK';
+  const count = stkProds.filter(p => p.cod && p.cod.startsWith(prefix + '-')).length;
+  const next = String(count + 1).padStart(3, '0');
+  document.getElementById('stk-cod').value = `${prefix}-${next}`;
+}
+function autoCategory() {
+  const nome = document.getElementById('stk-nome').value.trim();
+  const cat = MAT_CAT[nome];
+  if (cat) {
+    document.getElementById('stk-cat').value = cat;
+    autoGenCod();
+  }
+}
+
+/* ═══════════════════════════════════
+   ADD / DELETE / EDIT — STOCK PRODUTOS
+═══════════════════════════════════ */
+async function addStk(){
+  const cod=document.getElementById('stk-cod').value.trim();
+  const nome=document.getElementById('stk-nome').value.trim();
+  const cat=document.getElementById('stk-cat').value;
+  const qtd=parseFloat(document.getElementById('stk-qtd').value)||0;
+  const qtd_min=parseFloat(document.getElementById('stk-min').value)||5;
+  const preco=parseFloat(document.getElementById('stk-preco').value)||0;
+  if(!nome)return showErr('stk-err','Preencha o nome do produto.');
+  showErr('stk-err','');
+  const btn=document.getElementById('btn-add-stk');
+  btn.disabled=true;btn.textContent='A guardar...';
+  let p={id:Date.now(),cod,nome,cat,qtd,qtd_min,preco};
+  const r=await dbIns('stock_produtos',{cod,nome,cat,qtd,qtd_min,preco}).catch(()=>p);
+  if(r.id)p.id=r.id;
+  stkProds.push(p);
+  // Se tem qtd inicial, regista o movimento de abertura
+  if(qtd>0){
+    let sm={id:Date.now()+1,dt:nowL(),prod_id:p.id,prod_nome:nome,tipo:'entrada',qtd,custo:preco,nota:'Saldo inicial'};
+    const sr=await dbIns('stock_movimentos',{dt:sm.dt,prod_id:p.id,prod_nome:nome,tipo:'entrada',qtd,custo:preco,nota:'Saldo inicial'}).catch(()=>sm);
+    if(sr.id)sm.id=sr.id;
+    stkMovs.unshift(sm);
+  }
+  saveLocal();
+  ['stk-nome','stk-qtd','stk-preco'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('stk-min').value='5';
+  btn.disabled=false;btn.textContent='+ Adicionar produto ao stock';
+  toast('Produto adicionado ao stock!','success');
+  renderAll();populateStkSelect();
+  autoGenCod(); // gera o próximo código automaticamente
+}
+
+function openEditStk(id){
+  const p=stkProds.find(x=>x.id===id);if(!p)return;
+  document.getElementById('edit-stk-id').value=id;
+  document.getElementById('edit-stk-cod').value=p.cod||'';
+  document.getElementById('edit-stk-nome').value=p.nome||'';
+  document.getElementById('edit-stk-cat').value=p.cat||'Materiais';
+  document.getElementById('edit-stk-qtd').value=p.qtd||0;
+  document.getElementById('edit-stk-min').value=p.qtd_min||5;
+  document.getElementById('edit-stk-preco').value=p.preco||0;
+  document.getElementById('edit-stk-modal').classList.add('open');
+}
+async function saveEditStk(){
+  const id=parseInt(document.getElementById('edit-stk-id').value);
+  const idx=stkProds.findIndex(x=>x.id===id);if(idx<0)return;
+  const cod=document.getElementById('edit-stk-cod').value.trim();
+  const nome=document.getElementById('edit-stk-nome').value.trim();
+  const cat=document.getElementById('edit-stk-cat').value;
+  const qtd=parseFloat(document.getElementById('edit-stk-qtd').value)||0;
+  const qtd_min=parseFloat(document.getElementById('edit-stk-min').value)||5;
+  const preco=parseFloat(document.getElementById('edit-stk-preco').value)||0;
+  if(!nome){toast('Preencha o nome','error');return;}
+  await dbUpd('stock_produtos',id,{cod,nome,cat,qtd,qtd_min,preco});
+  stkProds[idx]={...stkProds[idx],cod,nome,cat,qtd,qtd_min,preco};
+  saveLocal();
+  document.getElementById('edit-stk-modal').classList.remove('open');
+  toast('Produto actualizado!','success');renderAll();populateStkSelect();
+}
+
+async function delStk(id){
+  if(!confirm('Eliminar este produto e todos os seus movimentos?'))return;
+  await dbDel('stock_produtos',id);
+  stkProds=stkProds.filter(x=>x.id!==id);
+  stkMovs=stkMovs.filter(x=>x.prod_id!==id);
+  saveLocal();renderAll();populateStkSelect();toast('Produto eliminado','info');
+}
+
+/* ═══════════════════════════════════
+   ADD / DELETE — MOVIMENTOS STOCK
+═══════════════════════════════════ */
+async function addStkMov(){
+  const prodId=parseInt(document.getElementById('smov-prod').value);
+  const tipo=document.getElementById('smov-tipo').value;
+  const qtd=parseFloat(document.getElementById('smov-qtd').value)||0;
+  const nota=document.getElementById('smov-nota').value.trim();
+  const custo=parseFloat(document.getElementById('smov-custo').value)||0;
+  const dt=document.getElementById('smov-dt').value;
+  if(!prodId)return showErr('smov-err','Selecione um produto.');
+  if(qtd<=0)return showErr('smov-err','Insira uma quantidade válida.');
+  if(!dt)return showErr('smov-err','Selecione a data.');
+  showErr('smov-err','');
+  const prod=stkProds.find(p=>p.id===prodId);if(!prod)return;
+  // Actualizar quantidade
+  const pIdx=stkProds.findIndex(p=>p.id===prodId);
+  let novaQtd=prod.qtd;
+  if(tipo==='entrada'||tipo==='devolucao')novaQtd+=qtd;
+  else if(tipo==='saida'){
+    if(qtd>prod.qtd&&!confirm(`Atenção: stock insuficiente (${prod.qtd} un.). Continuar mesmo assim?`))return;
+    novaQtd-=qtd;
+  } else if(tipo==='ajuste') novaQtd=qtd;
+  const btn=document.getElementById('btn-add-smov');
+  btn.disabled=true;btn.textContent='A registar...';
+  await dbUpd('stock_produtos',prodId,{qtd:novaQtd}).catch(()=>{});
+  stkProds[pIdx].qtd=novaQtd;
+  let sm={id:Date.now(),dt,prod_id:prodId,prod_nome:prod.nome,tipo,qtd,custo,nota};
+  const r=await dbIns('stock_movimentos',{dt,prod_id:prodId,prod_nome:prod.nome,tipo,qtd,custo,nota}).catch(()=>sm);
+  if(r.id)sm.id=r.id;
+  stkMovs.unshift(sm);saveLocal();
+  ['smov-qtd','smov-nota','smov-custo'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('smov-dt').value=nowL();
+  btn.disabled=false;btn.textContent='↕ Registar movimento';
+  // Alerta de stock baixo
+  if(novaQtd<=stkProds[pIdx].qtd_min&&novaQtd>0)toast(`⚠ Stock baixo: ${prod.nome} (${novaQtd} un. restantes) — repor em breve`,'warn',5000);
+  if(novaQtd<=0)toast(`🚨 Material esgotado: ${prod.nome} — repor antes do próximo serviço!`,'error',6000);
+  toast('Movimento de stock registado!','success');
+  renderAll();populateStkSelect();
+}
+
+async function delStkMov(id){
+  if(!confirm('Eliminar este movimento?\n\nNota: A quantidade do produto NÃO será revertida automaticamente.'))return;
+  await dbDel('stock_movimentos',id);
+  stkMovs=stkMovs.filter(x=>x.id!==id);
+  saveLocal();renderStk();renderStkMovs();
+  document.getElementById('smov-cnt').textContent=stkMovs.length;
+  toast('Movimento eliminado','info');
+}
+
+/* ═══════════════════════════════════
+   RENDER
+═══════════════════════════════════ */
+function renderMov(){
+  const ft=document.getElementById('m-ft').value;
+  const lista=movs.filter(m=>!ft||m.tipo===ft);
+  document.getElementById('m-cnt').textContent=lista.length;
+  document.getElementById('m-empty').style.display=lista.length?'none':'block';
+  let tE=0,tTrp=0,tBase=0,tPem=0,tOni=0,tMkt=0,tMat=0,tCom=0,tLucro=0;
+  const tbody=document.getElementById('m-tbody');
+  tbody.innerHTML='';
+  lista.forEach(m=>{
+    const c=calcRow(m);
+    if(c.isIn){tE+=m.val;tTrp+=c.trp;tBase+=c.base||0;tPem+=c.pem||0;tOni+=c.oni||0;tMkt+=c.mkt||0;tMat+=c.mat||0;}
+    tCom+=c.comTot;
+    if(c.lucro!==null)tLucro+=c.lucro;
+    const lCls=c.lucro===null?'ns':c.lucro>=0?'ng':'nr';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td style="color:var(--t2);font-size:11px;font-family:'DM Mono',monospace">${fDate(m.dt)}</td>
+      <td>${m.desc}</td>
+      <td><span class="pill ${c.isIn?'e':'s'}">${m.tipo}</span></td>
+      <td class="ng">${c.isIn?fKz(m.val):'—'}</td>
+      <td class="nr">${c.isIn&&c.trp>0?fKz(c.trp):c.isIn?'—':fKz(m.val)}</td>
+      <td class="ng">${c.base!==null?fKz(c.base):'—'}</td>
+      <td class="ntk">${c.pem!==null?fKz(c.pem):'—'}</td>
+      <td class="nvl">${c.oni!==null?fKz(c.oni):'—'}</td>
+      <td class="npk">${c.mkt!==null?fKz(c.mkt):'—'}</td>
+      <td class="na">${c.mat!==null?fKz(c.mat):'—'}</td>
+      <td class="ns">${m.ops||'—'}</td>
+      <td class="na">${m.com?fKz(m.com):'—'}</td>
+      <td class="nr">${c.comTot>0?fKz(c.comTot):'—'}</td>
+      <td class="${lCls}">${c.lucro!==null?fKz(c.lucro):'—'}</td>
+      <td><div class="act-btns">
+        <button class="ebtn" onclick="openEditMov(${m.id})" title="Editar">✏</button>
+        <button class="dbtn" onclick="delMov(${m.id})" title="Eliminar">×</button>
+      </div></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('m-tfoot').innerHTML=lista.length?`
+    <tr>
+      <td colspan="3" style="text-align:right">Totais</td>
+      <td class="ng">${fKz(tE)}</td><td class="nr">${fKz(tTrp)}</td>
+      <td class="ng">${fKz(tBase)}</td><td class="ntk">${fKz(tPem)}</td>
+      <td class="nvl">${fKz(tOni)}</td><td class="npk">${fKz(tMkt)}</td>
+      <td class="na">${fKz(tMat)}</td><td>—</td><td>—</td>
+      <td class="nr">${fKz(tCom)}</td>
+      <td class="${tLucro>=0?'ng':'nr'}">${fKz(tLucro)}</td><td></td>
+    </tr>
+  `:'';
+}
+
+function renderSaidas(){
+  const ft=document.getElementById('s-ft').value;
+  const lista=saidas.filter(s=>!ft||s.orig===ft);
+  document.getElementById('s-cnt').textContent=lista.length;
+  document.getElementById('s-empty').style.display=lista.length?'none':'block';
+  const tbody=document.getElementById('s-tbody');
+  tbody.innerHTML='';let tot=0;
+  lista.forEach(s=>{
+    tot+=s.val;
+    const origLabel=s.orig==='pemalar'?'<span class="pill pm">💼 Pemalar</span>':s.orig==='marketing'?'<span class="pill mk">📣 Marketing</span>':'<span class="pill mt">🔧 Materiais</span>';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td style="color:var(--t2);font-size:11px;font-family:'DM Mono',monospace">${fDate(s.dt)}</td>
+      <td>${s.desc}</td>
+      <td><span style="display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:500;background:var(--bg4);color:var(--t2)">${s.cat}</span></td>
+      <td>${origLabel}</td>
+      <td class="nr">${fKz(s.val)}</td>
+      <td><div class="act-btns">
+        <button class="ebtn" onclick="openEditSai(${s.id})" title="Editar">✏</button>
+        <button class="dbtn" onclick="delSai(${s.id})" title="Eliminar">×</button>
+      </div></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('s-tfoot').innerHTML=lista.length?`<tr><td colspan="4" style="text-align:right">Total saídas</td><td class="nr">${fKz(tot)}</td><td></td></tr>`:'';
+}
+
+function renderStk(){
+  const ftCat=document.getElementById('stk-ft').value;
+  const ftStatus=document.getElementById('stk-ft-status').value;
+  let lista=stkProds;
+  if(ftCat)lista=lista.filter(p=>p.cat===ftCat);
+  if(ftStatus)lista=lista.filter(p=>stkStatus(p).key===ftStatus);
+  document.getElementById('stk-cnt').textContent=lista.length;
+  document.getElementById('stk-empty').style.display=lista.length?'none':'block';
+  const tbody=document.getElementById('stk-tbody');
+  tbody.innerHTML='';
+  let totVal=0;
+  lista.forEach(p=>{
+    const st=stkStatus(p);
+    const val=p.qtd*p.preco;totVal+=val;
+    const qCls=p.qtd<=0?'nr':p.qtd<=p.qtd_min?'na':'ng';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--t2)">${p.cod||'—'}</td>
+      <td style="font-weight:500">${p.nome}</td>
+      <td><span style="display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;background:var(--bg4);color:var(--t2)">${p.cat}</span></td>
+      <td class="${qCls}">${p.qtd} un.</td>
+      <td class="ns">${p.qtd_min} un.</td>
+      <td class="nor">${fKz(p.preco)}</td>
+      <td class="${p.qtd>0?'ng':'nr'}">${fKz(val)}</td>
+      <td><span class="pill ${st.cls}">${st.label}</span></td>
+      <td><div class="act-btns">
+        <button class="ebtn" onclick="openEditStk(${p.id})" title="Editar">✏</button>
+        <button class="dbtn" onclick="delStk(${p.id})" title="Eliminar">×</button>
+      </div></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('stk-tfoot').innerHTML=lista.length?`
+    <tr>
+      <td colspan="6" style="text-align:right">Valor total em stock</td>
+      <td class="ng">${fKz(totVal)}</td><td colspan="2"></td>
+    </tr>
+  `:'';
+  // Summary cards
+  const rutura=stkProds.filter(p=>p.qtd<=0).length;
+  const baixo=stkProds.filter(p=>p.qtd>0&&p.qtd<=p.qtd_min).length;
+  const totalVal=stkProds.reduce((a,p)=>a+p.qtd*p.preco,0);
+  document.getElementById('stk-s-total').textContent=stkProds.length;
+  document.getElementById('stk-s-valor').textContent=fKz(totalVal);
+  document.getElementById('stk-s-rutura').textContent=rutura;
+  document.getElementById('stk-s-baixo').textContent=baixo;
+  document.getElementById('stk-s-movs').textContent=stkMovs.length;
+  // Alert banner
+  const alertEl=document.getElementById('stk-alert-banner');
+  const alertTxt=document.getElementById('stk-alert-text');
+  if(rutura>0||baixo>0){
+    alertEl.classList.add('show');
+    let msg='';
+    if(rutura>0)msg+=`${rutura} material(is) esgotado(s) — repor antes do próximo serviço. `;
+    if(baixo>0)msg+=`${baixo} material(is) com stock baixo.`;
+    alertTxt.textContent=msg;
+  } else alertEl.classList.remove('show');
+}
+
+function renderStkMovs(){
+  const ft=document.getElementById('smov-ft').value;
+  const lista=ft?stkMovs.filter(m=>m.tipo===ft):stkMovs;
+  document.getElementById('smov-cnt').textContent=lista.length;
+  document.getElementById('smov-empty').style.display=lista.length?'none':'block';
+  const tbody=document.getElementById('smov-tbody');
+  tbody.innerHTML='';
+  let totCusto=0;
+  lista.forEach(m=>{
+    const custoTot=m.qtd*(m.custo||0);totCusto+=custoTot;
+    const tipoLabel={
+      entrada:'<span class="pill ok">📦 Compra / Reposição</span>',
+      saida:'<span class="pill low">🔨 Consumido em serviço</span>',
+      ajuste:'<span style="display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;background:var(--violet-bg);color:var(--violet)">🔧 Ajuste</span>',
+      devolucao:'<span style="display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;background:var(--blue-bg);color:var(--blue)">↩ Devolução</span>',
+    }[m.tipo]||m.tipo;
+    const qtdCls=m.tipo==='entrada'||m.tipo==='devolucao'?'ng':'nr';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td style="color:var(--t2);font-size:11px;font-family:'DM Mono',monospace">${fDate(m.dt)}</td>
+      <td style="font-weight:500">${m.prod_nome||'—'}</td>
+      <td>${tipoLabel}</td>
+      <td class="${qtdCls}">${m.tipo==='saida'?'-':''}${m.qtd} un.</td>
+      <td class="nor">${m.custo>0?fKz(m.custo):'—'}</td>
+      <td class="${m.custo>0?'nb':'ns'}">${custoTot>0?fKz(custoTot):'—'}</td>
+      <td style="color:var(--t2);font-size:11px;max-width:160px;overflow:hidden;text-overflow:ellipsis">${m.nota||'—'}</td>
+      <td><button class="dbtn" onclick="delStkMov(${m.id})" title="Eliminar">×</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('smov-tfoot').innerHTML=lista.length&&totCusto>0?`
+    <tr><td colspan="5" style="text-align:right">Custo total movimentos</td><td class="nb">${fKz(totCusto)}</td><td colspan="2"></td></tr>
+  `:'';
+}
+
+function renderAll(){
+  renderMov();renderSaidas();renderStk();renderStkMovs();
+  const t=totals();
+  document.getElementById('s-entrada').textContent=fKz(t.tE);
+  document.getElementById('s-pemalar').textContent=fKz(t.tPem);
+  document.getElementById('s-oniros').textContent=fKz(t.tOni);
+  document.getElementById('s-mkt').textContent=fKz(t.tMkt);
+  document.getElementById('s-mat').textContent=fKz(t.tMat);
+  const sl=document.getElementById('s-lucro');
+  sl.textContent=fKz(t.lucro);sl.style.color=t.lucro<0?'var(--red)':'var(--green)';
+  document.getElementById('d-pem-aloc').textContent=fKz(t.tPem);
+  document.getElementById('d-pem-com-op').textContent=fKz(t.tCom);
+  document.getElementById('d-pem-saidas').textContent=fKz(t.sPem);
+  const pl=document.getElementById('d-pem-lucro');
+  pl.textContent=fKz(t.lucro);pl.style.color=t.lucro<0?'var(--red)':'var(--green)';
+  document.getElementById('d-oni-val').textContent=fKz(t.tOni);
+  document.getElementById('d-ops-n').textContent=t.opsN;
+  document.getElementById('d-ops-val').textContent=fKz(t.tCom);
+  document.getElementById('d-com-tot').textContent=fKz(t.tOni+t.tCom);
+  document.getElementById('c-oni-base').textContent=fKz(t.tBase);
+  document.getElementById('c-oni-val').textContent=fKz(t.tOni);
+  document.getElementById('c-ops-n').textContent=t.opsN;
+  document.getElementById('c-ops-val').textContent=fKz(t.tCom);
+  document.getElementById('d-mkt-aloc').textContent=fKz(t.tMkt);
+  document.getElementById('d-mkt-gasto').textContent=fKz(t.sMkt);
+  const mSal=document.getElementById('d-mkt-sal');
+  mSal.textContent=fKz(t.mktSal);mSal.style.color=t.mktSal<0?'var(--red)':'var(--pink)';
+  const mPct=t.tMkt>0?Math.min(100,(t.sMkt/t.tMkt)*100):0;
+  document.getElementById('d-mkt-bar').style.width=mPct.toFixed(1)+'%';
+  document.getElementById('d-mkt-bar').style.background=mPct>90?'var(--red)':'var(--pink)';
+  document.getElementById('d-mkt-pct').textContent=mPct.toFixed(0)+'% usado';
+  document.getElementById('d-mkt-rest').textContent=(100-mPct).toFixed(0)+'% livre';
+  document.getElementById('d-mat-aloc').textContent=fKz(t.tMat);
+  document.getElementById('d-mat-gasto').textContent=fKz(t.sMat);
+  const atSal=document.getElementById('d-mat-sal');
+  atSal.textContent=fKz(t.matSal);atSal.style.color=t.matSal<0?'var(--red)':'var(--amber)';
+  const atPct=t.tMat>0?Math.min(100,(t.sMat/t.tMat)*100):0;
+  document.getElementById('d-mat-bar').style.width=atPct.toFixed(1)+'%';
+  document.getElementById('d-mat-bar').style.background=atPct>90?'var(--red)':'var(--amber)';
+  document.getElementById('d-mat-pct').textContent=atPct.toFixed(0)+'% usado';
+  document.getElementById('d-mat-rest').textContent=(100-atPct).toFixed(0)+'% livre';
+  updateSaldoPreview();
+}
+
+/* ═══════════════════════════════════
+   EXPORTAÇÃO EXCEL
+═══════════════════════════════════ */
+function exportExcel(mode){
+  const wb=XLSX.utils.book_new();
+  const t=totals();
+  const ts=new Date().toLocaleDateString('pt-PT');
+  if(mode==='movimentos'||mode==='completo'){
+    const rows=movs.map(m=>{const c=calcRow(m);return{'Data':fDate(m.dt),'Descrição':m.desc,'Tipo':m.tipo,'Entrada (Kz)':c.isIn?fKzN(m.val):'','Transporte (Kz)':c.isIn?fKzN(c.trp):'','Base (Kz)':c.base!=null?fKzN(c.base):'','Pemalar 54% (Kz)':c.pem!=null?fKzN(c.pem):'','ONIROS 25% (Kz)':c.oni!=null?fKzN(c.oni):'','Marketing 10.5% (Kz)':c.mkt!=null?fKzN(c.mkt):'','Materiais 10.5% (Kz)':c.mat!=null?fKzN(c.mat):'','Nº Operários':m.ops||0,'Comissão/Op (Kz)':m.com||0,'Total Comissão (Kz)':fKzN(c.comTot),'Lucro (Kz)':c.lucro!=null?fKzN(c.lucro):'',};});
+    rows.push({'Data':'TOTAIS','Descrição':'','Tipo':'','Entrada (Kz)':fKzN(t.tE),'Transporte (Kz)':'','Base (Kz)':fKzN(t.tBase),'Pemalar 54% (Kz)':fKzN(t.tPem),'ONIROS 25% (Kz)':fKzN(t.tOni),'Marketing 10.5% (Kz)':fKzN(t.tMkt),'Materiais 10.5% (Kz)':fKzN(t.tMat),'Nº Operários':t.opsN,'Comissão/Op (Kz)':'','Total Comissão (Kz)':fKzN(t.tCom),'Lucro (Kz)':fKzN(t.lucro),});
+    const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[{wch:18},{wch:30},{wch:10},{wch:14},{wch:14},{wch:14},{wch:14},{wch:14},{wch:16},{wch:16},{wch:12},{wch:14},{wch:16},{wch:12}];
+    XLSX.utils.book_append_sheet(wb,ws,'Movimentos');
+  }
+  if(mode==='saidas'||mode==='completo'){
+    const rows=saidas.map(s=>({'Data':fDate(s.dt),'Descrição':s.desc,'Categoria':s.cat,'Origem':s.orig==='pemalar'?'Pemalar (54%)':s.orig==='marketing'?'Marketing (10.5%)':'Materiais (10.5%)','Valor (Kz)':fKzN(s.val),}));
+    rows.push({'Data':'TOTAIS','Descrição':'','Categoria':'','Origem':'','Valor (Kz)':fKzN(t.sPem+t.sMkt+t.sMat)});
+    const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[{wch:18},{wch:30},{wch:22},{wch:18},{wch:14}];
+    XLSX.utils.book_append_sheet(wb,ws,'Saídas');
+  }
+  if(mode==='stock'||mode==='completo'){
+    const rows=stkProds.map(p=>{const st=stkStatus(p);return{'Código':p.cod||'','Produto':p.nome,'Categoria':p.cat,'Qtd. Atual':p.qtd,'Qtd. Mínima':p.qtd_min,'Preço Unit. (Kz)':fKzN(p.preco),'Valor Total (Kz)':fKzN(p.qtd*p.preco),'Estado':st.label,};});
+    const totValStk=stkProds.reduce((a,p)=>a+p.qtd*p.preco,0);
+    rows.push({'Código':'TOTAIS','Produto':'','Categoria':'','Qtd. Atual':'','Qtd. Mínima':'','Preço Unit. (Kz)':'','Valor Total (Kz)':fKzN(totValStk),'Estado':'',});
+    const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[{wch:12},{wch:28},{wch:18},{wch:12},{wch:14},{wch:16},{wch:16},{wch:12}];
+    XLSX.utils.book_append_sheet(wb,ws,'Stock');
+    const rowsM=stkMovs.map(m=>({'Data':fDate(m.dt),'Produto':m.prod_nome,'Tipo':m.tipo,'Qtd.':m.qtd,'Custo Unit. (Kz)':m.custo||0,'Custo Total (Kz)':fKzN(m.qtd*(m.custo||0)),'Notas':m.nota||'',}));
+    const wsM=XLSX.utils.json_to_sheet(rowsM);wsM['!cols']=[{wch:18},{wch:28},{wch:12},{wch:10},{wch:14},{wch:16},{wch:28}];
+    XLSX.utils.book_append_sheet(wb,wsM,'Movimentos Stock');
+  }
+  if(mode==='completo'){
+    const totValStk=stkProds.reduce((a,p)=>a+p.qtd*p.preco,0);
+    const resumo=[{Métrica:'Total Entradas (Kz)',Valor:fKzN(t.tE)},{Métrica:'Total Base (Kz)',Valor:fKzN(t.tBase)},{Métrica:'Pemalar 54% (Kz)',Valor:fKzN(t.tPem)},{Métrica:'ONIROS 25% (Kz)',Valor:fKzN(t.tOni)},{Métrica:'Marketing 10.5% (Kz)',Valor:fKzN(t.tMkt)},{Métrica:'Materiais 10.5% (Kz)',Valor:fKzN(t.tMat)},{Métrica:'Comissões Operários (Kz)',Valor:fKzN(t.tCom)},{Métrica:'Saídas Pemalar (Kz)',Valor:fKzN(t.sPem)},{Métrica:'Saídas Marketing (Kz)',Valor:fKzN(t.sMkt)},{Métrica:'Saídas Materiais (Kz)',Valor:fKzN(t.sMat)},{Métrica:'Saldo Marketing (Kz)',Valor:fKzN(t.mktSal)},{Métrica:'Saldo Materiais (Kz)',Valor:fKzN(t.matSal)},{Métrica:'Lucro Líquido (Kz)',Valor:fKzN(t.lucro)},{Métrica:'Valor Total Stock (Kz)',Valor:fKzN(totValStk)},{Métrica:'Produtos em Rutura',Valor:stkProds.filter(p=>p.qtd<=0).length},{Métrica:'Data de exportação',Valor:ts},];
+    const ws=XLSX.utils.json_to_sheet(resumo);ws['!cols']=[{wch:28},{wch:18}];
+    XLSX.utils.book_append_sheet(wb,ws,'Resumo');
+  }
+  const fname=mode==='movimentos'?'movimentos':mode==='saidas'?'saidas':mode==='stock'?'stock':'relatorio-pemalar';
+  XLSX.writeFile(wb,`${fname}-${ts.replace(/\//g,'-')}.xlsx`);
+  toast('Excel exportado!','success');
+}
+
+/* ═══════════════════════════════════
+   EXPORTAÇÃO PDF
+═══════════════════════════════════ */
+function exportPDF(){
+  const{jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  const t=totals();
+  const ts=new Date().toLocaleDateString('pt-PT');
+  doc.setFillColor(12,13,15);doc.rect(0,0,297,210,'F');
+  doc.setFontSize(18);doc.setTextColor(240,237,232);doc.setFont('helvetica','bold');
+  doc.text('SISTEMA PEMALAR',14,18);
+  doc.setFontSize(9);doc.setTextColor(136,133,130);doc.setFont('helvetica','normal');
+  doc.text(`Relatório financeiro gerado em ${ts}`,14,25);
+  const sumItems=[['Total Entradas',fKz(t.tE),[41,200,128]],['Pemalar 54%',fKz(t.tPem),[46,191,170]],['ONIROS 25%',fKz(t.tOni),[139,114,245]],['Marketing',fKz(t.tMkt),[217,111,191]],['Materiais',fKz(t.tMat),[240,168,40]],['Lucro Líquido',fKz(t.lucro),t.lucro<0?[224,84,58]:[41,200,128]],];
+  let sx=14;
+  sumItems.forEach(([label,val,col])=>{
+    doc.setFillColor(col[0],col[1],col[2],0.15);doc.setDrawColor(col[0],col[1],col[2]);doc.roundedRect(sx,30,43,16,2,2,'FD');
+    doc.setFontSize(7);doc.setTextColor(136,133,130);doc.text(label,sx+3,36);
+    doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(col[0],col[1],col[2]);doc.text(val,sx+3,42);
+    doc.setFont('helvetica','normal');sx+=46;
+  });
+  doc.setFontSize(10);doc.setTextColor(240,237,232);doc.setFont('helvetica','bold');doc.text('Movimentos de Entrada',14,55);
+  const movRows=movs.slice(0,50).map(m=>{const c=calcRow(m);return[fDate(m.dt).substring(0,10),m.desc.substring(0,25),m.tipo,c.isIn?fKz(m.val):'—',c.base!=null?fKz(c.base):'—',c.pem!=null?fKz(c.pem):'—',c.oni!=null?fKz(c.oni):'—',fKz(c.comTot),c.lucro!=null?fKz(c.lucro):'—',];});
+  movRows.push(['TOTAIS','','',fKz(t.tE),fKz(t.tBase),fKz(t.tPem),fKz(t.tOni),fKz(t.tCom),fKz(t.lucro)]);
+  doc.autoTable({startY:58,head:[['Data','Descrição','Tipo','Entrada','Base','Pemalar 54%','ONIROS 25%','Com. Op.','Lucro']],body:movRows,styles:{fontSize:7,cellPadding:2,textColor:[136,133,130],fillColor:[20,22,24],lineColor:[36,39,41],lineWidth:0.2},headStyles:{fillColor:[28,31,34],textColor:[78,76,74],fontStyle:'bold',fontSize:7},alternateRowStyles:{fillColor:[20,22,24]},didParseCell:(d)=>{if(d.row.index===movRows.length-1){d.cell.styles.fontStyle='bold';d.cell.styles.textColor=[240,237,232];}if(d.section==='body'&&d.column.index===8){const v=parseFloat(d.cell.raw)||0;d.cell.styles.textColor=v<0?[224,84,58]:[41,200,128];}},margin:{left:14,right:14},});
+  const after1=doc.lastAutoTable.finalY+8;
+  if(after1<160){
+    doc.setFontSize(10);doc.setTextColor(240,237,232);doc.setFont('helvetica','bold');doc.text('Stock — Inventário',14,after1);
+    const stkRows=stkProds.slice(0,20).map(p=>[p.cod||'—',p.nome.substring(0,28),p.cat,p.qtd+' un.',p.qtd_min+' un.',fKz(p.preco),fKz(p.qtd*p.preco),stkStatus(p).label]);
+    doc.autoTable({startY:after1+3,head:[['Código','Produto','Cat.','Qtd.','Mín.','Preço','Valor','Estado']],body:stkRows,styles:{fontSize:7,cellPadding:2,textColor:[136,133,130],fillColor:[20,22,24],lineColor:[36,39,41],lineWidth:0.2},headStyles:{fillColor:[28,31,34],textColor:[78,76,74],fontStyle:'bold',fontSize:7},alternateRowStyles:{fillColor:[20,22,24]},didParseCell:(d)=>{if(d.section==='body'){if(d.cell.raw==='Rutura')d.cell.styles.textColor=[224,84,58];else if(d.cell.raw==='Stock Baixo')d.cell.styles.textColor=[240,168,40];else if(d.cell.raw==='Em Stock')d.cell.styles.textColor=[41,200,128];}},margin:{left:14,right:14},});
+  }
+  const pageH=doc.internal.pageSize.getHeight();
+  doc.setFontSize(7);doc.setTextColor(78,76,74);doc.setFont('helvetica','normal');
+  doc.text('Sistema Pemalar · Relatório gerado automaticamente',14,pageH-6);
+  doc.text(ts,297-14,pageH-6,{align:'right'});
+  doc.save(`relatorio-pemalar-${ts.replace(/\//g,'-')}.pdf`);
+  toast('PDF exportado!','success');
+}
+
+
+/* ═══════════════════════════════════
+   LOGIN
+═══════════════════════════════════ */
+const USERS = [
+  { email: 'admin@pemalar.com', pass: 'admin123', nome: 'Admin' }
+];
+
+function checkSession() {
+  const s = sessionStorage.getItem('pem_logged');
+  if (s === 'ok') {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('main-app').style.display = '';
+    return true;
+  }
+  return false;
+}
+
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const pass  = document.getElementById('login-pass').value;
+  const user  = USERS.find(u => u.email === email && u.pass === pass);
+  if (user) {
+    sessionStorage.setItem('pem_logged', 'ok');
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('main-app').style.display = '';
+    initApp();
+  } else {
+    const err = document.getElementById('login-err');
+    err.textContent = 'Email ou password incorrectos.';
+    document.getElementById('login-pass').value = '';
+    setTimeout(() => err.textContent = '', 3000);
+  }
+}
+
+function doLogout() {
+  sessionStorage.removeItem('pem_logged');
+  document.getElementById('main-app').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-pass').value = '';
+}
+
+// Enter key on login fields
+document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+document.getElementById('login-email').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('login-pass').focus(); });
+
+/* ═══════════════════════════════════
+   INIT
+═══════════════════════════════════ */
+function initApp() {
+  ['m-dt','s-dt','smov-dt'].forEach(id=>document.getElementById(id).value=nowL());
+  ['m-val','m-trp','m-ops','m-com'].forEach(id=>document.getElementById(id).addEventListener('input',previewMov));
+  document.getElementById('m-tipo').addEventListener('change',previewMov);
+  ['m-desc','m-val'].forEach(id=>document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter')addMov();}));
+  document.getElementById('s-orig').addEventListener('change',updateSaldoPreview);
+  document.getElementById('s-val').addEventListener('input',updateSaldoPreview);
+  ['stk-qtd','stk-preco'].forEach(id=>document.getElementById(id).addEventListener('input',updateStkPreview));
+  document.getElementById('stk-nome').addEventListener('change', autoCategory);
+  document.getElementById('stk-nome').addEventListener('input', autoCategory);
+  document.getElementById('smov-prod').addEventListener('change',updateStkMovPreview);
+  ['smov-qtd','smov-custo','smov-tipo'].forEach(id=>document.getElementById(id).addEventListener('input',updateStkMovPreview));
+  document.getElementById('smov-tipo').addEventListener('change',updateStkMovPreview);
+  if(DB.url&&DB.key){dbLoadAll().then(()=>autoGenCod());}else{renderAll();autoGenCod();}
+}
+
+// Verificar sessao ao carregar
+if (!checkSession()) {
+  // Mostrar login - nao inicializar app ainda
+} else {
+  initApp();
+}
+</script>
+</body>
+</html>
